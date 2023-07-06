@@ -1,0 +1,114 @@
+package space.xiaocai.router;
+
+import com.google.gson.Gson;
+import io.netty.handler.codec.http.FullHttpRequest;
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.util.CharsetUtil;
+import org.apache.commons.math3.util.Pair;
+import space.xiaocai.api.Enums;
+import space.xiaocai.api.RequestBody;
+import space.xiaocai.api.RequestMapper;
+import space.xiaocai.util.LogUtil;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class Router {
+    private final Map<String, Map<Enums.RequestMethod, MethodValue>> methodMap;
+    private final Gson gson;
+
+    public Router(Gson gson) {
+        methodMap = new HashMap<>();
+        this.gson = gson;
+    }
+
+    public void register(@Nonnull Object api) {
+        Method[] methods = api.getClass().getDeclaredMethods();
+        Map<Enums.RequestMethod, MethodValue> methodValueMap = new HashMap<>();
+        for (Method method : methods) {
+            if (method.isAnnotationPresent(RequestMapper.class)) {
+                RequestMapper annotation = method.getAnnotation(RequestMapper.class);
+                Parameter[] parameters = method.getParameters();
+                List<Pair<Enums.RequestParams, Class<?>>> paramTypes = new ArrayList<>();
+                for (Parameter parameter : parameters) {
+                    if (parameter.isAnnotationPresent(RequestBody.class)) {
+                        // 1. 我需要知道注解修饰的 type 类
+                        // 2. 需要定一个枚举类型, 把注解和枚举一一对应起来
+                        // 3. 我需要把这些 type 和对应的 注解一一对应起来,并且保存起来
+
+                        // 因为我需要知道方法的参数， 参数的原始数据可以从 url 中解析出来, 但是需要知道参数的类型
+                        // 参数的类型, 所以说需要把之前参数的类型保存到 methodValue 中。
+                        // 因为是参数列表, 所以需要知道参数的类型列表 List<Class<?>> paramsTypes
+                        // Class<?> 可以根绝 parameter.getType() 得知
+                        Class<?> type = parameter.getType();
+                        paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_BODY, type));
+                    }
+                }
+                MethodValue methodValue = MethodValue.create(method, api, paramTypes);
+                methodValueMap.put(annotation.method(), methodValue);
+                methodMap.put(annotation.value(), methodValueMap);
+            }
+        }
+        LogUtil.logInfo("methodMap:%s", methodMap);
+    }
+
+    public boolean filter(FullHttpRequest request) {
+        String uri = request.uri();// /日志/server_log.log
+        Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(uri);
+        LogUtil.logInfo("methodMap:%s", methodMap);
+        return !(methodValueMap != null && methodValueMap.containsKey(parse(request.method())));
+    }
+
+    @Nullable
+    public Object dispatch(FullHttpRequest request) {
+        String uri = request.uri();// /日志/server_log.log
+        Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(uri);
+        MethodValue methodValue = methodValueMap.get(parse(request.method()));
+        if (methodValue != null) {
+            try {
+                List<Object> params = new ArrayList<>();
+                // 需要知道 method 的参数值
+                List<Pair<Enums.RequestParams, Class<?>>> paramTypes = methodValue.parmaTypes();
+                for (Pair<Enums.RequestParams, Class<?>> paramType : paramTypes) {
+                    Enums.RequestParams param = paramType.getKey();
+                    Class<?> typeValue = paramType.getValue();
+                    // 根据 param 区分是 body , path
+                    switch (param) {
+                        case REQUEST_BODY:
+                            try {
+                                String jsonString = request.content().toString(CharsetUtil.UTF_8);
+                                LogUtil.logInfo("jsonString:%s", jsonString);
+                                params.add(gson.fromJson(jsonString, typeValue));
+                            } catch (Exception e) {
+                                LogUtil.logError("gson request body error:%s", e);
+                            }
+                            break;
+                        case REQUEST_PATH:
+
+                            break;
+                    }
+                }
+                return methodValue.method().invoke(methodValue.instance(), params.toArray(new Object[0]));
+            } catch (IllegalAccessException | InvocationTargetException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return null;
+    }
+
+    private Enums.RequestMethod parse(HttpMethod httpMethod) {
+        if (HttpMethod.GET.equals(httpMethod)) {
+            return Enums.RequestMethod.GET;
+        } else {
+            return Enums.RequestMethod.POST;
+        }
+    }
+
+}

@@ -1,5 +1,8 @@
 package space.xiaocai;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.ryanharter.auto.value.gson.GenerateTypeAdapter;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
@@ -12,8 +15,11 @@ import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.stream.ChunkedWriteHandler;
 import org.jetbrains.annotations.NotNull;
+import space.xiaocai.handler.ApiHandler;
 import space.xiaocai.handler.AuthHandler;
 import space.xiaocai.handler.CoreServerHandler;
+import space.xiaocai.impl.ChatApiImpl;
+import space.xiaocai.router.Router;
 import space.xiaocai.util.LogUtil;
 
 import java.io.File;
@@ -21,14 +27,17 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.logging.*;
 
+import static space.xiaocai.util.LogUtil.logger;
+
 public class ServerStarter {
-    public static final Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
     private final String name;
     private final String password;
     private final int port;
     private final int bossThreads;
     private final int workerThreads;
     private final String path;
+    private final Router router;
+    private final Gson gson;
     private ServerBootstrap serverBootstrap;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
@@ -40,6 +49,11 @@ public class ServerStarter {
         this.bossThreads = params.getBossThreadCounts();
         this.workerThreads = params.getWorkerThreadCounts();
         path = params.getPath();
+        gson = new GsonBuilder()
+                .registerTypeAdapterFactory(GenerateTypeAdapter.FACTORY)
+                .create();
+        router = new Router(gson);
+        router.register(new ChatApiImpl(gson));
         init();
     }
 
@@ -79,6 +93,7 @@ public class ServerStarter {
                         //http request/response content length 长度限制为 15MB
                         pipeline.addLast(new HttpObjectAggregator(15 * 1024 * 1024));
                         pipeline.addLast(new ChunkedWriteHandler());
+                        pipeline.addLast(new ApiHandler(router, gson));
                         pipeline.addLast(new AuthHandler(name, password));
                         pipeline.addLast(new CoreServerHandler(path));
                     }
