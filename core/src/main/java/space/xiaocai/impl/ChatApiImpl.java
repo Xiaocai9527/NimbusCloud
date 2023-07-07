@@ -15,6 +15,7 @@ import space.xiaocai.data.ChatResponse;
 import space.xiaocai.util.LogUtil;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 public class ChatApiImpl implements ChatApi {
 
@@ -23,7 +24,11 @@ public class ChatApiImpl implements ChatApi {
 
     public ChatApiImpl(Gson gson) {
         this.gson = gson;
-        client = new OkHttpClient();
+        client = new OkHttpClient.Builder()
+                .connectTimeout(100, TimeUnit.SECONDS)
+                .readTimeout(100, TimeUnit.SECONDS)
+                .writeTimeout(100, TimeUnit.SECONDS)
+                .build();
     }
 
     @RequestMapper(value = "/rest/api/v1/chat/completions", method = Enums.RequestMethod.POST)
