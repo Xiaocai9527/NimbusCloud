@@ -70,47 +70,52 @@ public class Router {
         String uri = request.uri();// /日志/server_log.log
         Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(uri);
         LogUtil.logInfo("methodMap:%s", methodMap);
-        return !(methodValueMap != null && methodValueMap.containsKey(parse(request.method())));
+        return !(methodValueMap != null && methodValueMap.containsKey(parseHttpMethod(request.method())));
     }
 
     @Nullable
     public Object dispatch(FullHttpRequest request) {
         String uri = request.uri();// /日志/server_log.log
         Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(uri);
-        MethodValue methodValue = methodValueMap.get(parse(request.method()));
+        MethodValue methodValue = methodValueMap.get(parseHttpMethod(request.method()));
         if (methodValue != null) {
             try {
-                List<Object> params = new ArrayList<>();
-                // 需要知道 method 的参数值
-                List<Pair<Enums.RequestParams, Class<?>>> paramTypes = methodValue.parmaTypes();
-                for (Pair<Enums.RequestParams, Class<?>> paramType : paramTypes) {
-                    Enums.RequestParams param = paramType.getKey();
-                    Class<?> typeValue = paramType.getValue();
-                    // 根据 param 区分是 body , path
-                    switch (param) {
-                        case REQUEST_BODY:
-                            try {
-                                String jsonString = request.content().toString(CharsetUtil.UTF_8);
-                                LogUtil.logInfo("jsonString:%s", jsonString);
-                                params.add(gson.fromJson(jsonString, typeValue));
-                            } catch (Exception e) {
-                                LogUtil.logError("gson request body error:%s", e);
-                            }
-                            break;
-                        case REQUEST_PATH:
-
-                            break;
-                    }
-                }
+                List<Object> params = parseParams(methodValue, request);;
                 return methodValue.method().invoke(methodValue.instance(), params.toArray(new Object[0]));
             } catch (IllegalAccessException | InvocationTargetException e) {
-                throw new RuntimeException(e);
+                LogUtil.logError("router dispatch error:%s", e);
             }
         }
         return null;
     }
 
-    private Enums.RequestMethod parse(HttpMethod httpMethod) {
+    private List<Object> parseParams(MethodValue methodValue, FullHttpRequest request) {
+        List<Object> params = new ArrayList<>();
+        // 需要知道 method 的参数值
+        List<Pair<Enums.RequestParams, Class<?>>> paramTypes = methodValue.parmaTypes();
+        for (Pair<Enums.RequestParams, Class<?>> paramType : paramTypes) {
+            Enums.RequestParams param = paramType.getKey();
+            Class<?> typeValue = paramType.getValue();
+            // 根据 param 区分是 body , path
+            switch (param) {
+                case REQUEST_BODY:
+                    try {
+                        String jsonString = request.content().toString(CharsetUtil.UTF_8);
+                        LogUtil.logInfo("jsonString:%s", jsonString);
+                        params.add(gson.fromJson(jsonString, typeValue));
+                    } catch (Exception e) {
+                        LogUtil.logError("gson request body error:%s", e);
+                    }
+                    break;
+                case REQUEST_PATH:
+
+                    break;
+            }
+        }
+        return params;
+    }
+
+    private Enums.RequestMethod parseHttpMethod(HttpMethod httpMethod) {
         if (HttpMethod.GET.equals(httpMethod)) {
             return Enums.RequestMethod.GET;
         } else {
