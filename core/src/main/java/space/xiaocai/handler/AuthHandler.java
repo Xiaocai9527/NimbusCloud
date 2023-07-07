@@ -58,7 +58,8 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
         boolean png = decode.endsWith(".png");
         boolean apk = decode.endsWith(".apk");
         LogUtil.logInfo("weddingRecord:%b, pdf:%b ,mp4:%b", weddingRecord, pdf, mp4);
-        return weddingRecord || pdf || mp4 || png || apk;
+        return weddingRecord || pdf || mp4 || png || apk
+                || decode.endsWith("ai.html") || decode.endsWith("styles.css");
     }
 
     private boolean isAuthEmpty(FullHttpRequest request) {
