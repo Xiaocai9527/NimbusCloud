@@ -15,6 +15,7 @@ import javax.annotation.Nullable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,7 +31,13 @@ public class Router {
     }
 
     public void register(@Nonnull Object api) {
-        Method[] methods = api.getClass().getDeclaredMethods();
+        Type[] genericInterfaces = api.getClass().getGenericInterfaces();
+        if (genericInterfaces.length == 0) {
+            LogUtil.logError("api:%s not implements interface");
+            return;
+        }
+        Type genericInterface = genericInterfaces[0];
+        Method[] methods = ((Class<?>) genericInterface).getDeclaredMethods();
         Map<Enums.RequestMethod, MethodValue> methodValueMap = new HashMap<>();
         for (Method method : methods) {
             if (method.isAnnotationPresent(RequestMapper.class)) {
