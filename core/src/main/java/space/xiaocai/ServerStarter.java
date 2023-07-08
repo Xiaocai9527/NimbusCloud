@@ -13,6 +13,9 @@ import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.codec.http.cors.CorsConfig;
+import io.netty.handler.codec.http.cors.CorsConfigBuilder;
+import io.netty.handler.codec.http.cors.CorsHandler;
 import io.netty.handler.stream.ChunkedWriteHandler;
 import org.jetbrains.annotations.NotNull;
 import space.xiaocai.handler.ApiHandler;
@@ -93,6 +96,11 @@ public class ServerStarter {
                         //http request/response content length 长度限制为 15MB
                         pipeline.addLast(new HttpObjectAggregator(15 * 1024 * 1024));
                         pipeline.addLast(new ChunkedWriteHandler());
+
+                        //for cors
+                        CorsConfig corsConfig = CorsConfigBuilder.forAnyOrigin().allowNullOrigin().allowCredentials().build();
+                        pipeline.addLast(new CorsHandler(corsConfig));
+
                         pipeline.addLast(new ApiHandler(router, gson));
                         pipeline.addLast(new AuthHandler(name, password));
                         pipeline.addLast(new CoreServerHandler(path));
