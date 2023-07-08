@@ -1,14 +1,12 @@
 package space.xiaocai.impl;
 
 import com.google.gson.Gson;
-import okhttp3.MediaType;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
+import okhttp3.*;
 import space.xiaocai.api.ChatApi;
 import space.xiaocai.data.ChatRealResponse;
 import space.xiaocai.data.ChatRequest;
 import space.xiaocai.data.ChatResponse;
+import space.xiaocai.data.ChatToken;
 import space.xiaocai.util.LogUtil;
 
 import java.io.IOException;
@@ -51,6 +49,30 @@ public class ChatApiImpl implements ChatApi {
             ChatRealResponse chatRealResponse = gson.fromJson(json, ChatRealResponse.class);
             LogUtil.logInfo("chatRealResponse:%s", chatRealResponse);
             return ChatResponse.create(chatRealResponse.choices().get(0).message().content(), chatRequest.content(), System.currentTimeMillis());
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Override
+    public void updateToken(ChatToken tokens) {
+        MediaType mediaType = MediaType.parse("application/json");
+
+        String url = "http://127.0.0.1:8070/admin/tokens";
+        String requestBody = gson.toJson(tokens.tokens());
+        RequestBody body = RequestBody.create(requestBody, mediaType);
+        Request request = new Request.Builder()
+                .url(url)
+                .header("Content-Type", "application/json")
+                .header("Authorization", "xiaocaibaozi")
+                .patch(body)
+                .build();
+
+        try (Response response = client.newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("Unexpected code " + response);
+            }
+            LogUtil.logInfo("updateToken success ,value:%s ", tokens);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

@@ -5,9 +5,11 @@ import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.util.CharsetUtil;
 import org.apache.commons.math3.util.Pair;
+import space.xiaocai.annotations.RequestPath;
+import space.xiaocai.annotations.RequestQuery;
 import space.xiaocai.api.Enums;
-import space.xiaocai.api.RequestBody;
-import space.xiaocai.api.RequestMapper;
+import space.xiaocai.annotations.RequestBody;
+import space.xiaocai.annotations.RequestMapper;
 import space.xiaocai.util.LogUtil;
 
 import javax.annotation.Nonnull;
@@ -20,6 +22,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import static space.xiaocai.api.Enums.RequestParams.*;
 
 public class Router {
     private final Map<String, Map<Enums.RequestMethod, MethodValue>> methodMap;
@@ -38,28 +42,30 @@ public class Router {
         }
         Type genericInterface = genericInterfaces[0];
         Method[] methods = ((Class<?>) genericInterface).getDeclaredMethods();
-        Map<Enums.RequestMethod, MethodValue> methodValueMap = new HashMap<>();
         for (Method method : methods) {
             if (method.isAnnotationPresent(RequestMapper.class)) {
                 RequestMapper annotation = method.getAnnotation(RequestMapper.class);
                 Parameter[] parameters = method.getParameters();
                 List<Pair<Enums.RequestParams, Class<?>>> paramTypes = new ArrayList<>();
+                Map<Enums.RequestMethod, MethodValue> methodValueMap = new HashMap<>();
                 for (Parameter parameter : parameters) {
-                    if (parameter.isAnnotationPresent(RequestBody.class)) {
-                        // 1. 我需要知道注解修饰的 type 类
-                        // 2. 需要定一个枚举类型, 把注解和枚举一一对应起来
-                        // 3. 我需要把这些 type 和对应的 注解一一对应起来,并且保存起来
+                    // 1. 我需要知道注解修饰的 type 类
+                    // 2. 需要定一个枚举类型, 把注解和枚举一一对应起来
+                    // 3. 我需要把这些 type 和对应的 注解一一对应起来,并且保存起来
 
-                        // 因为我需要知道方法的参数， 参数的原始数据可以从 url 中解析出来, 但是需要知道参数的类型
-                        // 参数的类型, 所以说需要把之前参数的类型保存到 methodValue 中。
-                        // 因为是参数列表, 所以需要知道参数的类型列表 List<Class<?>> paramsTypes
-                        // Class<?> 可以根绝 parameter.getType() 得知
-                        Class<?> type = parameter.getType();
-                        paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_BODY, type));
+                    // 因为我需要知道方法的参数， 参数的原始数据可以从 url 中解析出来, 但是需要知道参数的类型
+                    // 参数的类型, 所以说需要把之前参数的类型保存到 methodValue 中。
+                    // 因为是参数列表, 所以需要知道参数的类型列表 List<Class<?>> paramsTypes
+                    // Class<?> 可以根据 parameter.getType() 得知
+                    if (parameter.isAnnotationPresent(RequestBody.class)) {
+                        paramTypes.add(Pair.create(REQUEST_BODY, parameter.getType()));
+                    } else if (parameter.isAnnotationPresent(RequestPath.class)) {
+                        paramTypes.add(Pair.create(REQUEST_PATH, parameter.getType()));
+                    } else if (parameter.isAnnotationPresent(RequestQuery.class)) {
+                        paramTypes.add(Pair.create(REQUEST_QUERY, parameter.getType()));
                     }
+                    methodValueMap.put(annotation.method(), MethodValue.create(method, api, paramTypes));
                 }
-                MethodValue methodValue = MethodValue.create(method, api, paramTypes);
-                methodValueMap.put(annotation.method(), methodValue);
                 methodMap.put(annotation.value(), methodValueMap);
             }
         }
@@ -80,7 +86,7 @@ public class Router {
         MethodValue methodValue = methodValueMap.get(parseHttpMethod(request.method()));
         if (methodValue != null) {
             try {
-                List<Object> params = parseParams(methodValue, request);;
+                List<Object> params = parseParams(methodValue, request);
                 return methodValue.method().invoke(methodValue.instance(), params.toArray(new Object[0]));
             } catch (IllegalAccessException | InvocationTargetException e) {
                 LogUtil.logError("router dispatch error:%s", e);
@@ -118,8 +124,12 @@ public class Router {
     private Enums.RequestMethod parseHttpMethod(HttpMethod httpMethod) {
         if (HttpMethod.GET.equals(httpMethod)) {
             return Enums.RequestMethod.GET;
-        } else {
+        } else if (HttpMethod.POST.equals(httpMethod)) {
             return Enums.RequestMethod.POST;
+        } else if (HttpMethod.PATCH.equals(httpMethod)) {
+            return Enums.RequestMethod.PATCH;
+        } else {
+            return Enums.RequestMethod.GET;
         }
     }
 

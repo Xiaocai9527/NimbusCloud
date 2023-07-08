@@ -1,4 +1,4 @@
-package space.xiaocai.api;
+package space.xiaocai.annotations;
 
 import space.xiaocai.api.Enums.RequestMethod;
 

@@ -3,7 +3,6 @@ package space.xiaocai.router;
 import com.google.auto.value.AutoValue;
 import org.apache.commons.math3.util.Pair;
 import space.xiaocai.api.Enums;
-import space.xiaocai.api.RequestBody;
 
 import java.lang.reflect.Method;
 import java.util.List;

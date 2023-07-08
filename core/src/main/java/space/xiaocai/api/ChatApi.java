@@ -1,11 +1,17 @@
 package space.xiaocai.api;
 
+import space.xiaocai.annotations.RequestBody;
+import space.xiaocai.annotations.RequestMapper;
 import space.xiaocai.data.ChatRequest;
 import space.xiaocai.data.ChatResponse;
+import space.xiaocai.data.ChatToken;
 
-public interface ChatApi extends Api {
+public interface ChatApi {
 
     @RequestMapper(value = "/rest/api/v1/chat/completions", method = Enums.RequestMethod.POST)
     ChatResponse chat(@RequestBody ChatRequest chatRequest);
+
+    @RequestMapper(value = "/rest/api/v1/admin/tokens", method = Enums.RequestMethod.POST)
+    void updateToken(@RequestBody ChatToken tokens);
 
 }
