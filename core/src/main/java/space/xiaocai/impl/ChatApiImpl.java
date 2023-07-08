@@ -3,13 +3,12 @@ package space.xiaocai.impl;
 import com.google.gson.Gson;
 import okhttp3.*;
 import space.xiaocai.api.ChatApi;
-import space.xiaocai.data.ChatRealResponse;
-import space.xiaocai.data.ChatRequest;
-import space.xiaocai.data.ChatResponse;
-import space.xiaocai.data.ChatToken;
+import space.xiaocai.data.*;
 import space.xiaocai.util.LogUtil;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class ChatApiImpl implements ChatApi {
@@ -30,12 +29,11 @@ public class ChatApiImpl implements ChatApi {
     public ChatResponse chat(ChatRequest chatRequest) {
         String url = "http://127.0.0.1:8070/v1/chat/completions";
         String message = chatRequest.content();
-        String jsonBody = "{\n" +
-                "  \"model\":\"gpt-3.5-turbo\",\n" +
-                "  \"messages\":[{\n" +
-                "    \"role\":\"user\",\n" +
-                "    \"content\":\"" + message + "\"\n}]\n" +
-                "}";
+        ChatRequestMessage requestMessage = ChatRequestMessage.create("user", message);
+        List<ChatRequestMessage> chatRequestMessages = Collections.singletonList(requestMessage);
+        ChatRealRequest chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", chatRequestMessages);
+
+        String jsonBody = gson.toJson(chatRealRequest);
         LogUtil.logInfo("jsonBody:%s", jsonBody);
         Request request = new Request.Builder()
                 .url(url)
