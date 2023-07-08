@@ -25,6 +25,9 @@ import java.util.Map;
 
 import static space.xiaocai.api.Enums.RequestParams.*;
 
+/**
+ * The router of Rest Api
+ */
 public class Router {
     private final Map<String, Map<Enums.RequestMethod, MethodValue>> methodMap;
     private final Gson gson;

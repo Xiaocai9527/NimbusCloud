@@ -41,6 +41,7 @@ public class ChatApiImpl implements ChatApi {
                 .build();
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful()) {
+                LogUtil.logError("chat request error, response code:%d, message:%s", response.code(), response.message());
                 throw new IOException("Unexpected code " + response);
             }
             String json = response.body().string();
@@ -48,17 +49,16 @@ public class ChatApiImpl implements ChatApi {
             LogUtil.logInfo("chatRealResponse:%s", chatRealResponse);
             return ChatResponse.create(chatRealResponse.choices().get(0).message().content(), chatRequest.content(), System.currentTimeMillis());
         } catch (IOException e) {
+            LogUtil.logError("chat request IOException e:%s", e);
             throw new RuntimeException(e);
         }
     }
 
     @Override
     public void updateToken(ChatToken tokens) {
-        MediaType mediaType = MediaType.parse("application/json");
-
         String url = "http://127.0.0.1:8070/admin/tokens";
         String requestBody = gson.toJson(tokens.tokens());
-        RequestBody body = RequestBody.create(requestBody, mediaType);
+        RequestBody body = RequestBody.create(requestBody, MediaType.parse("application/json"));
         Request request = new Request.Builder()
                 .url(url)
                 .header("Content-Type", "application/json")
@@ -68,10 +68,12 @@ public class ChatApiImpl implements ChatApi {
 
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful()) {
+                LogUtil.logError("updateToken request error, response code:%d, message:%s", response.code(), response.message());
                 throw new IOException("Unexpected code " + response);
             }
             LogUtil.logInfo("updateToken success ,value:%s ", tokens);
         } catch (IOException e) {
+            LogUtil.logError("updateToken request IOException e:%s", e);
             throw new RuntimeException(e);
         }
     }
