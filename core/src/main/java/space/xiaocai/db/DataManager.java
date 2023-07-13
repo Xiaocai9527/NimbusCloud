@@ -12,7 +12,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class DataManager {
-
+    private static final String DB_NAME = "nimbus_cloud";
     private final DataSource dataSource;
 
     public DataManager() {
@@ -29,10 +29,9 @@ public class DataManager {
 
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement();) {
-            String dbName = "nimbus_cloud";
-            String createDB = "CREATE DATABASE IF NOT EXISTS " + dbName;
+            String createDB = "CREATE DATABASE IF NOT EXISTS " + DB_NAME;
             statement.executeUpdate(createDB);
-            String useDBQuery = "USE " + dbName;
+            String useDBQuery = "USE " + DB_NAME;
             statement.executeUpdate(useDBQuery);
             // SQL语句
             String sql = "CREATE TABLE chat_ai (" +
@@ -50,23 +49,25 @@ public class DataManager {
 
     // 返回自增主键id
     public long saveChat(ChatResponse chatResponse) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement prepareStatement = connection.prepareStatement(
-                     "INSERT INTO chat_ai (title, content, date) VALUES (?,?,?)", Statement.RETURN_GENERATED_KEYS
-             )) {
-            prepareStatement.setString(1, chatResponse.title());
-            prepareStatement.setString(2, chatResponse.content());
-            Date date = new Date(chatResponse.dateTime());
-            prepareStatement.setDate(3, date);
-            int n = prepareStatement.executeUpdate();
-            LogUtil.logInfo("save chat num:%s", n);
-            try (ResultSet generatedKeys = prepareStatement.getGeneratedKeys()) {
-                if (generatedKeys.next()) {
-                    long id = generatedKeys.getLong(1);
-                    LogUtil.logInfo("id:%s", id);
-                    return id;
+        try (Connection connection = dataSource.getConnection()) {
+            connection.prepareStatement("USE " + DB_NAME);
+            try (PreparedStatement prepareStatement = connection.prepareStatement(
+                    "INSERT INTO chat_ai (title, content, date) VALUES (?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+                prepareStatement.setString(1, chatResponse.title());
+                prepareStatement.setString(2, chatResponse.content());
+                Date date = new Date(chatResponse.dateTime());
+                prepareStatement.setDate(3, date);
+                int n = prepareStatement.executeUpdate();
+                LogUtil.logInfo("save chat num:%s", n);
+                try (ResultSet generatedKeys = prepareStatement.getGeneratedKeys()) {
+                    if (generatedKeys.next()) {
+                        long id = generatedKeys.getLong(1);
+                        LogUtil.logInfo("id:%s", id);
+                        return id;
+                    }
                 }
             }
+
         } catch (SQLException e) {
             LogUtil.logInfo("saveChat error:%s", e);
         }
@@ -74,19 +75,21 @@ public class DataManager {
     }
 
     public List<ChatResponse> getChatResponseToday() {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement prepareStatement = connection.prepareStatement(
-                     "SELECT * FROM chat_ai WHERE date=?")) {
-            Date date = new Date(System.currentTimeMillis());
-            prepareStatement.setDate(1, date);
-            List<ChatResponse> chatResponses = new ArrayList<>();
-            try (ResultSet resultSet = prepareStatement.executeQuery()) {
-                while (resultSet.next()) {
-                    ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
-                            resultSet.getDate("date").getTime());
-                    chatResponses.add(chatResponse);
+        try (Connection connection = dataSource.getConnection()) {
+            connection.prepareStatement("USE " + DB_NAME);
+            try (PreparedStatement prepareStatement = connection.prepareStatement(
+                    "SELECT * FROM chat_ai WHERE date=?")) {
+                Date date = new Date(System.currentTimeMillis());
+                prepareStatement.setDate(1, date);
+                List<ChatResponse> chatResponses = new ArrayList<>();
+                try (ResultSet resultSet = prepareStatement.executeQuery()) {
+                    while (resultSet.next()) {
+                        ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
+                                resultSet.getDate("date").getTime());
+                        chatResponses.add(chatResponse);
+                    }
+                    return chatResponses;
                 }
-                return chatResponses;
             }
         } catch (SQLException e) {
             LogUtil.logInfo("getChatResponseToday error:%s", e);
@@ -95,17 +98,18 @@ public class DataManager {
     }
 
     public List<ChatResponse> getAllChatResponse() {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement prepareStatement = connection.prepareStatement(
-                     "SELECT * FROM chat_ai")) {
-            List<ChatResponse> chatResponses = new ArrayList<>();
-            try (ResultSet resultSet = prepareStatement.executeQuery()) {
-                while (resultSet.next()) {
-                    ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
-                            resultSet.getDate("date").getTime());
-                    chatResponses.add(chatResponse);
+        try (Connection connection = dataSource.getConnection()) {
+            connection.prepareStatement("USE " + DB_NAME);
+            try (PreparedStatement prepareStatement = connection.prepareStatement("SELECT * FROM chat_ai")) {
+                List<ChatResponse> chatResponses = new ArrayList<>();
+                try (ResultSet resultSet = prepareStatement.executeQuery()) {
+                    while (resultSet.next()) {
+                        ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
+                                resultSet.getDate("date").getTime());
+                        chatResponses.add(chatResponse);
+                    }
+                    return chatResponses;
                 }
-                return chatResponses;
             }
         } catch (SQLException e) {
             LogUtil.logInfo("getChatResponseToday error:%s", e);
