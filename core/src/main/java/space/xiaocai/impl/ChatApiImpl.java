@@ -90,6 +90,11 @@ public class ChatApiImpl implements ChatApi {
     }
 
     @Override
+    public ChatCount getChatListSizeToday() {
+        return ChatCount.create(getChatListToday().size());
+    }
+
+    @Override
     public List<ChatResponse> getChatListHistory() {
         return dataManager.getAllChatResponse();
     }
