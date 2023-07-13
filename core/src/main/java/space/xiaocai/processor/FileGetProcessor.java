@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-public class GetFileProcessor implements FileProcessor {
+public class FileGetProcessor implements FileProcessor {
 
     private static final Pattern pattern = Pattern.compile("\\.log(\\.\\d+)?$");
     private final HttpRequest request;
@@ -31,7 +31,7 @@ public class GetFileProcessor implements FileProcessor {
     private final String currentUri;
     private final String host;
 
-    public GetFileProcessor(HttpRequest request, ChannelHandlerContext ctx) {
+    public FileGetProcessor(HttpRequest request, ChannelHandlerContext ctx) {
         this.request = request;
         this.ctx = ctx;
         this.currentUri = request.uri();

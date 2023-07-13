@@ -6,6 +6,8 @@ import space.xiaocai.data.ChatRequest;
 import space.xiaocai.data.ChatResponse;
 import space.xiaocai.data.ChatToken;
 
+import java.util.List;
+
 public interface ChatApi {
 
     @RequestMapper(value = "/rest/api/v1/chat/completions", method = Enums.RequestMethod.POST)
@@ -14,4 +16,9 @@ public interface ChatApi {
     @RequestMapper(value = "/rest/api/v1/admin/tokens", method = Enums.RequestMethod.POST)
     void updateToken(@RequestBody ChatToken tokens);
 
+    @RequestMapper(value = "/rest/api/v1/todayChatList")
+    List<ChatResponse> getChatListToday();
+
+    @RequestMapper(value = "/rest/api/v1/historyChatList")
+    List<ChatResponse> getChatListHistory();
 }

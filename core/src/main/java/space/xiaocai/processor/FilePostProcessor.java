@@ -15,12 +15,12 @@ import java.io.RandomAccessFile;
 import java.net.URLDecoder;
 import java.nio.channels.FileChannel;
 
-public class PostFileProcessor implements FileProcessor {
+public class FilePostProcessor implements FileProcessor {
 
     private final HttpRequest request;
     private final ChannelHandlerContext ctx;
 
-    public PostFileProcessor(HttpRequest request, ChannelHandlerContext ctx) {
+    public FilePostProcessor(HttpRequest request, ChannelHandlerContext ctx) {
         this.request = request;
         this.ctx = ctx;
     }

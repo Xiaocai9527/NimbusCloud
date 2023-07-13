@@ -40,6 +40,15 @@ dependencies {
 
     //okhttp
     api 'com.squareup.okhttp3:okhttp:4.9.2'
+
+    //for mysql
+    implementation 'com.zaxxer:HikariCP:3.4.5'
+    runtimeOnly 'mysql:mysql-connector-java:5.1.47'
+
+    // SLF4J
+    //implementation 'org.slf4j:slf4j-api:1.7.32'
+    // Logback
+    //implementation 'ch.qos.logback:logback-classic:1.2.6'
 }
 
 test {

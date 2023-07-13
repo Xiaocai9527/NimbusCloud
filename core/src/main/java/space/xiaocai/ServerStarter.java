@@ -18,6 +18,7 @@ import io.netty.handler.codec.http.cors.CorsConfigBuilder;
 import io.netty.handler.codec.http.cors.CorsHandler;
 import io.netty.handler.stream.ChunkedWriteHandler;
 import org.jetbrains.annotations.NotNull;
+import space.xiaocai.db.DataManager;
 import space.xiaocai.handler.ApiHandler;
 import space.xiaocai.handler.AuthHandler;
 import space.xiaocai.handler.CoreServerHandler;
@@ -44,6 +45,7 @@ public class ServerStarter {
     private ServerBootstrap serverBootstrap;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
+    private DataManager dataManager;
 
     public ServerStarter(StarterParams params) {
         this.name = params.getName();
@@ -52,25 +54,22 @@ public class ServerStarter {
         this.bossThreads = params.getBossThreadCounts();
         this.workerThreads = params.getWorkerThreadCounts();
         path = params.getPath();
+        initLog();
+        initDatabase();
         gson = new GsonBuilder()
                 .registerTypeAdapterFactory(GenerateTypeAdapter.FACTORY)
                 .create();
         router = new Router(gson);
-        router.register(new ChatApiImpl(gson));
-        init();
+        router.register(new ChatApiImpl(gson, dataManager));
+        initNetty();
     }
 
-    private void init() {
-        bossGroup = new NioEventLoopGroup(bossThreads);
-        workerGroup = new NioEventLoopGroup(workerThreads);
-        serverBootstrap = new ServerBootstrap();
-
+    private void initLog() {
         try {
             logger.setUseParentHandlers(false);
             for (Handler handler : logger.getHandlers()) {
                 logger.removeHandler(handler);
             }
-            logger.info("init log file");
             FileHandler handler = new FileHandler(path + File.separator + "日志/server_log.log", true);
             SimpleFormatter simpleFormatter = new SimpleFormatter() {
                 private static final String format = "%1$tY/%1$tm/%1$td %1$tH:%1$tM:%1$tS.%1$tL : %2$s %n";
@@ -82,9 +81,20 @@ public class ServerStarter {
             };
             handler.setFormatter(simpleFormatter);
             logger.addHandler(handler);
+            logger.info("init log file suc");
         } catch (IOException e) {
             logger.warning("Failed to add file handler: " + e.getMessage());
         }
+    }
+
+    private void initDatabase() {
+        dataManager = new DataManager();
+    }
+
+    private void initNetty() {
+        bossGroup = new NioEventLoopGroup(bossThreads);
+        workerGroup = new NioEventLoopGroup(workerThreads);
+        serverBootstrap = new ServerBootstrap();
         serverBootstrap.group(bossGroup, workerGroup)
                 .channel(NioServerSocketChannel.class)
                 .localAddress(new InetSocketAddress(port))

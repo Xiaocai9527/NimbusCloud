@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import okhttp3.*;
 import space.xiaocai.api.ChatApi;
 import space.xiaocai.data.*;
+import space.xiaocai.db.DataManager;
 import space.xiaocai.util.LogUtil;
 
 import java.io.IOException;
@@ -15,9 +16,11 @@ public class ChatApiImpl implements ChatApi {
 
     private final OkHttpClient client;
     private final Gson gson;
+    private final DataManager dataManager;
 
-    public ChatApiImpl(Gson gson) {
+    public ChatApiImpl(Gson gson, DataManager dataManager) {
         this.gson = gson;
+        this.dataManager = dataManager;
         client = new OkHttpClient.Builder()
                 .connectTimeout(100, TimeUnit.SECONDS)
                 .readTimeout(100, TimeUnit.SECONDS)
@@ -47,7 +50,10 @@ public class ChatApiImpl implements ChatApi {
             String json = response.body().string();
             ChatRealResponse chatRealResponse = gson.fromJson(json, ChatRealResponse.class);
             LogUtil.logInfo("chatRealResponse:%s", chatRealResponse);
-            return ChatResponse.create(chatRealResponse.choices().get(0).message().content(), chatRequest.content(), System.currentTimeMillis());
+            ChatResponse chatResponse = ChatResponse.create(chatRealResponse.choices().get(0).message().content(), chatRequest.content(), System.currentTimeMillis());
+            long saveId = dataManager.saveChat(chatResponse);
+            LogUtil.logInfo("insert id:%s", saveId);
+            return chatResponse;
         } catch (IOException e) {
             LogUtil.logError("chat request IOException e:%s", e);
             throw new RuntimeException(e);
@@ -76,5 +82,15 @@ public class ChatApiImpl implements ChatApi {
             LogUtil.logError("updateToken request IOException e:%s", e);
             throw new RuntimeException(e);
         }
+    }
+
+    @Override
+    public List<ChatResponse> getChatListToday() {
+        return dataManager.getChatResponseToday();
+    }
+
+    @Override
+    public List<ChatResponse> getChatListHistory() {
+        return dataManager.getAllChatResponse();
     }
 }
