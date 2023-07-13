@@ -28,22 +28,32 @@ public class DataManager {
         dataSource = new HikariDataSource(config);
 
         try (Connection connection = dataSource.getConnection();
-             Statement statement = connection.createStatement();) {
-            String createDB = "CREATE DATABASE IF NOT EXISTS " + DB_NAME;
-            statement.executeUpdate(createDB);
+             Statement statement = connection.createStatement()) {
+            String checkDBQuery = "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = '" + DB_NAME + "'";
+            ResultSet resultSet = statement.executeQuery(checkDBQuery);
+            boolean dbExists = resultSet.next();
+            resultSet.close();
+
+            if (!dbExists) {
+                String createDB = "CREATE DATABASE " + DB_NAME;
+                statement.executeUpdate(createDB);
+            }
+
             String useDBQuery = "USE " + DB_NAME;
             statement.executeUpdate(useDBQuery);
+
             // SQL语句
-            String sql = "CREATE TABLE chat_ai (" +
+            String sql = "CREATE TABLE IF NOT EXISTS chat_ai (" +
                     "id INT AUTO_INCREMENT PRIMARY KEY," +
                     "title TEXT," +
                     "content TEXT," +
                     "date DATE" +
                     ")";
             statement.executeUpdate(sql);
-            LogUtil.logInfo("sql create suc");
+
+            LogUtil.logInfo("SQL create success");
         } catch (SQLException e) {
-            LogUtil.logInfo("sql connect error:%s", e);
+            LogUtil.logInfo("SQL connect error: %s", e);
         }
     }
 
