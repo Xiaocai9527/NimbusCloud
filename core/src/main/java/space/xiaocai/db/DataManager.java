@@ -24,6 +24,7 @@ public class DataManager {
         config.addDataSourceProperty("idleTimeout", "60000");
         config.addDataSourceProperty("maximumPoolSize", "10");
         config.addDataSourceProperty("useSSL", "false");
+        config.addDataSourceProperty("allowPublicKeyRetrieval", "true");
         dataSource = new HikariDataSource(config);
 
         try (Connection connection = dataSource.getConnection();
@@ -36,8 +37,8 @@ public class DataManager {
             // SQL语句
             String sql = "CREATE TABLE chat_ai (" +
                     "id INT AUTO_INCREMENT PRIMARY KEY," +
-                    "title VARCHAR(255)," +
-                    "content VARCHAR(255)," +
+                    "title TEXT," +
+                    "content TEXT," +
                     "date DATE" +
                     ")";
             statement.executeUpdate(sql);

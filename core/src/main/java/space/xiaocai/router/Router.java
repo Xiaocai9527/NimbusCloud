@@ -1,19 +1,9 @@
 package space.xiaocai.router;
 
-import com.google.gson.Gson;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.HttpMethod;
-import io.netty.util.CharsetUtil;
-import org.apache.commons.math3.util.Pair;
-import space.xiaocai.annotations.RequestPath;
-import space.xiaocai.annotations.RequestQuery;
-import space.xiaocai.api.Enums;
-import space.xiaocai.annotations.RequestBody;
-import space.xiaocai.annotations.RequestMapper;
-import space.xiaocai.util.LogUtil;
+import static space.xiaocai.api.Enums.RequestParams.REQUEST_BODY;
+import static space.xiaocai.api.Enums.RequestParams.REQUEST_PATH;
+import static space.xiaocai.api.Enums.RequestParams.REQUEST_QUERY;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
@@ -23,7 +13,22 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static space.xiaocai.api.Enums.RequestParams.*;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+
+import org.apache.commons.math3.util.Pair;
+
+import com.google.gson.Gson;
+
+import io.netty.handler.codec.http.FullHttpRequest;
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.util.CharsetUtil;
+import space.xiaocai.annotations.RequestBody;
+import space.xiaocai.annotations.RequestMapper;
+import space.xiaocai.annotations.RequestPath;
+import space.xiaocai.annotations.RequestQuery;
+import space.xiaocai.api.Enums;
+import space.xiaocai.util.LogUtil;
 
 /**
  * The router of Rest Api
@@ -45,12 +50,15 @@ public class Router {
         }
         Type genericInterface = genericInterfaces[0];
         Method[] methods = ((Class<?>) genericInterface).getDeclaredMethods();
+        LogUtil.logInfo("methods size:%s", methods.length);
         for (Method method : methods) {
             if (method.isAnnotationPresent(RequestMapper.class)) {
                 RequestMapper annotation = method.getAnnotation(RequestMapper.class);
                 Parameter[] parameters = method.getParameters();
+                LogUtil.logInfo("parameters length:%s", parameters.length);
                 List<Pair<Enums.RequestParams, Class<?>>> paramTypes = new ArrayList<>();
                 Map<Enums.RequestMethod, MethodValue> methodValueMap = new HashMap<>();
+                
                 for (Parameter parameter : parameters) {
                     // 1. 我需要知道注解修饰的 type 类
                     // 2. 需要定一个枚举类型, 把注解和枚举一一对应起来
@@ -67,8 +75,9 @@ public class Router {
                     } else if (parameter.isAnnotationPresent(RequestQuery.class)) {
                         paramTypes.add(Pair.create(REQUEST_QUERY, parameter.getType()));
                     }
-                    methodValueMap.put(annotation.method(), MethodValue.create(method, api, paramTypes));
+                    LogUtil.logInfo("annotation method:%s", annotation.method());
                 }
+                methodValueMap.put(annotation.method(), MethodValue.create(method, api, paramTypes));
                 methodMap.put(annotation.value(), methodValueMap);
             }
         }

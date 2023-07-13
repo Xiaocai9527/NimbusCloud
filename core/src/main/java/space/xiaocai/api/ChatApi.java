@@ -1,12 +1,12 @@
 package space.xiaocai.api;
 
+import java.util.List;
+
 import space.xiaocai.annotations.RequestBody;
 import space.xiaocai.annotations.RequestMapper;
 import space.xiaocai.data.ChatRequest;
 import space.xiaocai.data.ChatResponse;
 import space.xiaocai.data.ChatToken;
-
-import java.util.List;
 
 public interface ChatApi {
 
