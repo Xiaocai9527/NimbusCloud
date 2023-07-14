@@ -1,15 +1,22 @@
 package space.xiaocai.db;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
-import space.xiaocai.data.ChatResponse;
-import space.xiaocai.util.LogUtil;
-
-import javax.sql.DataSource;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import javax.sql.DataSource;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+
+import space.xiaocai.data.ChatResponse;
+import space.xiaocai.util.LogUtil;
 
 public class DataManager {
     private static final String DB_NAME = "nimbus_cloud";
@@ -60,7 +67,10 @@ public class DataManager {
     // 返回自增主键id
     public long saveChat(ChatResponse chatResponse) {
         try (Connection connection = dataSource.getConnection()) {
-            connection.prepareStatement("USE " + DB_NAME);
+            try (PreparedStatement prepareStatement = connection.prepareStatement(
+                    "USE " + DB_NAME)) {
+                prepareStatement.execute(); // 选择数据库
+            }
             try (PreparedStatement prepareStatement = connection.prepareStatement(
                     "INSERT INTO chat_ai (title, content, date) VALUES (?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
                 prepareStatement.setString(1, chatResponse.title());
@@ -86,7 +96,10 @@ public class DataManager {
 
     public List<ChatResponse> getChatResponseToday() {
         try (Connection connection = dataSource.getConnection()) {
-            connection.prepareStatement("USE " + DB_NAME);
+            try (PreparedStatement prepareStatement = connection.prepareStatement(
+                    "USE " + DB_NAME)) {
+                prepareStatement.execute(); // 选择数据库
+            }
             try (PreparedStatement prepareStatement = connection.prepareStatement(
                     "SELECT * FROM chat_ai WHERE date=?")) {
                 Date date = new Date(System.currentTimeMillis());
@@ -109,7 +122,10 @@ public class DataManager {
 
     public List<ChatResponse> getAllChatResponse() {
         try (Connection connection = dataSource.getConnection()) {
-            connection.prepareStatement("USE " + DB_NAME);
+            try (PreparedStatement prepareStatement = connection.prepareStatement(
+                    "USE " + DB_NAME)) {
+                prepareStatement.execute(); // 选择数据库
+            }
             try (PreparedStatement prepareStatement = connection.prepareStatement("SELECT * FROM chat_ai")) {
                 List<ChatResponse> chatResponses = new ArrayList<>();
                 try (ResultSet resultSet = prepareStatement.executeQuery()) {
