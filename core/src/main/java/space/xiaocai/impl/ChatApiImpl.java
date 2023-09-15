@@ -8,7 +8,7 @@ import space.xiaocai.db.DataManager;
 import space.xiaocai.util.LogUtil;
 
 import java.io.IOException;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -17,6 +17,7 @@ public class ChatApiImpl implements ChatApi {
     private final OkHttpClient client;
     private final Gson gson;
     private final DataManager dataManager;
+    private final List<ChatRequestMessage> chatRequestMessages;
 
     public ChatApiImpl(Gson gson, DataManager dataManager) {
         this.gson = gson;
@@ -26,14 +27,23 @@ public class ChatApiImpl implements ChatApi {
                 .readTimeout(100, TimeUnit.SECONDS)
                 .writeTimeout(100, TimeUnit.SECONDS)
                 .build();
+        chatRequestMessages = new ArrayList<>();
     }
 
     @Override
     public ChatResponse chat(ChatRequest chatRequest) {
+        long startTime = System.currentTimeMillis();
         String url = "http://127.0.0.1:8070/v1/chat/completions";
         String message = chatRequest.content();
         ChatRequestMessage requestMessage = ChatRequestMessage.create("user", message);
-        List<ChatRequestMessage> chatRequestMessages = Collections.singletonList(requestMessage);
+        LogUtil.logInfo("chat messages size:%s",chatRequestMessages.size());
+        if (chatRequestMessages.size() >= 6) {
+            chatRequestMessages.remove(0);
+            chatRequestMessages.remove(0);
+        }
+        chatRequestMessages.add(requestMessage);
+
+        //List<ChatRequestMessage> chatRequestMessages = Collections.singletonList(requestMessage);
         ChatRealRequest chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", chatRequestMessages);
 
         String jsonBody = gson.toJson(chatRealRequest);
@@ -50,9 +60,18 @@ public class ChatApiImpl implements ChatApi {
             String json = response.body().string();
             ChatRealResponse chatRealResponse = gson.fromJson(json, ChatRealResponse.class);
             LogUtil.logInfo("chatRealResponse:%s", chatRealResponse);
-            ChatResponse chatResponse = ChatResponse.create(chatRealResponse.choices().get(0).message().content(), chatRequest.content(), System.currentTimeMillis());
+
+            long endTime = System.currentTimeMillis(); // 记录结束时间（毫秒）
+
+            // 计算执行时间并转换为秒
+            double elapsedTimeInSeconds = (endTime - startTime) / 1000.0; // 将毫秒转换为秒
+            ChatResponse chatResponse = ChatResponse.create(chatRealResponse.choices().get(0).message().content(),
+                    chatRequest.content(), System.currentTimeMillis(), elapsedTimeInSeconds);
             long saveId = dataManager.saveChat(chatResponse);
             LogUtil.logInfo("insert id:%s", saveId);
+
+            chatRequestMessages.add(ChatRequestMessage.create("assistant", chatResponse.content()));
+
             return chatResponse;
         } catch (IOException e) {
             LogUtil.logError("chat request IOException e:%s", e);

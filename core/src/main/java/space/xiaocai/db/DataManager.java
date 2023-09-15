@@ -108,7 +108,7 @@ public class DataManager {
                 try (ResultSet resultSet = prepareStatement.executeQuery()) {
                     while (resultSet.next()) {
                         ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
-                                resultSet.getDate("date").getTime());
+                                resultSet.getDate("date").getTime(), 0);
                         chatResponses.add(chatResponse);
                     }
                     return chatResponses;
@@ -131,7 +131,7 @@ public class DataManager {
                 try (ResultSet resultSet = prepareStatement.executeQuery()) {
                     while (resultSet.next()) {
                         ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
-                                resultSet.getDate("date").getTime());
+                                resultSet.getDate("date").getTime(), 0);
                         chatResponses.add(chatResponse);
                     }
                     return chatResponses;
