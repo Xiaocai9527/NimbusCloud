@@ -38,6 +38,8 @@ import space.xiaocai.util.LogUtil;
  * The router of Rest Api
  */
 public class Router {
+    // key 的值是 request_method+url,单独 url 可能没办法保证唯一性，因为有可能 get 和 post 使用同一个 url
+    // 例如: GET_/rest/api/v1/chat/completions
     private final Map<String, Map<Enums.RequestMethod, MethodValue>> methodMap;
     private final Gson gson;
 
@@ -62,7 +64,7 @@ public class Router {
                 LogUtil.logInfo("parameters length:%s", parameters.length);
                 List<Pair<Enums.RequestParams, Class<?>>> paramTypes = new ArrayList<>();
                 Map<Enums.RequestMethod, MethodValue> methodValueMap = new HashMap<>();
-                
+
                 for (Parameter parameter : parameters) {
                     // 1. 我需要知道注解修饰的 type 类
                     // 2. 需要定一个枚举类型, 把注解和枚举一一对应起来
@@ -82,7 +84,9 @@ public class Router {
                     LogUtil.logInfo("annotation method:%s", annotation.method());
                 }
                 methodValueMap.put(annotation.method(), MethodValue.create(method, api, paramTypes));
-                methodMap.put(annotation.value(), methodValueMap);
+                String requestMethod = annotation.method().toString();
+                LogUtil.logInfo("requestMethod:%s", requestMethod);
+                methodMap.put(getKey(requestMethod, annotation.value()), methodValueMap);
             }
         }
         LogUtil.logInfo("methodMap:%s", methodMap);
@@ -90,15 +94,19 @@ public class Router {
 
     public boolean filter(FullHttpRequest request) {
         String uri = request.uri();// /日志/server_log.log
-        Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(uri);
+        Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(getKey(request.method().name(), uri));
         LogUtil.logInfo("methodMap:%s", methodMap);
         return !(methodValueMap != null && methodValueMap.containsKey(parseHttpMethod(request.method())));
+    }
+
+    private String getKey(String requestMethod, String uri) {
+        return requestMethod + "_" + uri;
     }
 
     @Nullable
     public Object dispatch(FullHttpRequest request) {
         String uri = request.uri();// /日志/server_log.log
-        Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(uri);
+        Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(getKey(request.method().name(), uri));
         MethodValue methodValue = methodValueMap.get(parseHttpMethod(request.method()));
         if (methodValue != null) {
             try {
