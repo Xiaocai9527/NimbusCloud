@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit;
 
 public class ChatApiImpl implements ChatApi {
     private static final String AUTHORIZATION_HEADER = "Authorization";
-    private static String KEY = Const.EMPTY;
     private final OkHttpClient client;
     private final Gson gson;
     private final DataManager dataManager;
@@ -33,7 +32,6 @@ public class ChatApiImpl implements ChatApi {
                 .writeTimeout(100, TimeUnit.SECONDS)
                 .build();
         ipChatMsgRecords = new HashMap<>();
-        KEY = AppConfig.getInstance().getChatKey();
     }
 
     @Override
@@ -65,7 +63,7 @@ public class ChatApiImpl implements ChatApi {
         String jsonBody = gson.toJson(chatRealRequest);
         LogUtil.logInfo("jsonBody:%s", jsonBody);
         Request request = new Request.Builder()
-                .header(AUTHORIZATION_HEADER, "Bearer " + KEY)
+                .header(AUTHORIZATION_HEADER, "Bearer " + appConfig.getChatKey())
                 .url(url)
                 .post(okhttp3.RequestBody.create(jsonBody, MediaType.parse("application/json")))
                 .build();
@@ -100,7 +98,9 @@ public class ChatApiImpl implements ChatApi {
     public void updateToken(ChatToken tokens) {
         AppConfig appConfig = AppConfig.getInstance();
         String url = appConfig.getUpdateTokenUrl();
-        KEY = tokens.tokens().get(0);
+        String chatKey = tokens.tokens().get(0);
+        LogUtil.logInfo("updateToken chatKey:%s", chatKey);
+        appConfig.setChatKey(chatKey);
         String requestBody = gson.toJson(tokens.tokens());
         RequestBody body = RequestBody.create(requestBody, MediaType.parse("application/json"));
         Request request = new Request.Builder()

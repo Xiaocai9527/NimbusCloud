@@ -3,10 +3,13 @@ package space.xiaocai.configs;
 import space.xiaocai.util.LogUtil;
 
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Properties;
 
 public class AppConfig {
+
+    private static final String CONFIG_FILE_NAME = "config.properties";
 
     private static class AppConfigHolder {
         private static final AppConfig instance = new AppConfig();
@@ -20,7 +23,7 @@ public class AppConfig {
 
     private AppConfig() {
         properties = new Properties();
-        try (FileInputStream input = new FileInputStream("config.properties")) {
+        try (FileInputStream input = new FileInputStream(CONFIG_FILE_NAME)) {
             properties.load(input);
         } catch (IOException e) {
             LogUtil.logInfo("AppConfig load error:%s", e);
@@ -29,6 +32,19 @@ public class AppConfig {
 
     public String getChatKey() {
         return properties.getProperty("chat_key");
+    }
+
+    public void setChatKey(String chatKey) {
+        properties.setProperty("chat_key", chatKey);
+        updatePropertiesFile();
+    }
+
+    private void updatePropertiesFile() {
+        try (FileOutputStream fileOutputStream = new FileOutputStream(CONFIG_FILE_NAME)) {
+            properties.store(fileOutputStream, null);
+        } catch (IOException e) {
+            LogUtil.logInfo("updatePropertiesFile error:%s", e);
+        }
     }
 
     public String getChatUrl() {
