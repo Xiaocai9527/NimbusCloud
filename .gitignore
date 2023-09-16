@@ -28,3 +28,4 @@ build/
 /core/bin/
 /.vscode/
 /bin/
+/config.properties

@@ -15,6 +15,7 @@ import javax.sql.DataSource;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
+import space.xiaocai.configs.AppConfig;
 import space.xiaocai.data.ChatResponse;
 import space.xiaocai.util.LogUtil;
 
@@ -24,9 +25,10 @@ public class DataManager {
 
     public DataManager() {
         HikariConfig config = new HikariConfig();
-        config.setJdbcUrl("jdbc:mysql://localhost:3306/");
-        config.setUsername("root");
-        config.setPassword("Xiaokun19931126");
+        AppConfig appConfig = AppConfig.getInstance();
+        config.setJdbcUrl(appConfig.getJdbcUrl());
+        config.setUsername(appConfig.getSqlUserName());
+        config.setPassword(appConfig.getSqlPwd());
         config.addDataSourceProperty("connectionTimeout", "1000");
         config.addDataSourceProperty("idleTimeout", "60000");
         config.addDataSourceProperty("maximumPoolSize", "10");

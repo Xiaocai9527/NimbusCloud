@@ -1,5 +1,6 @@
 import space.xiaocai.ServerStarter;
 import space.xiaocai.StarterParams;
+import space.xiaocai.configs.AppConfig;
 import space.xiaocai.util.LogUtil;
 
 import java.io.File;
@@ -7,9 +8,10 @@ import java.io.File;
 public class Main {
 
     public static void main(String[] args) {
+        AppConfig appConfig = AppConfig.getInstance();
         StarterParams params = new StarterParams.Builder()
-                .name("xiaocai")
-                .password("baozi")
+                .name(appConfig.getWebName())
+                .password(appConfig.getWebPwd())
                 .path(getPath())
                 .build();
         ServerStarter starter = new ServerStarter(params);
