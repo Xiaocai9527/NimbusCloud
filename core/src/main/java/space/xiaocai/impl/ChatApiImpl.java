@@ -1,6 +1,7 @@
 package space.xiaocai.impl;
 
 import com.google.gson.Gson;
+import io.netty.handler.codec.Headers;
 import okhttp3.*;
 import space.xiaocai.api.ChatApi;
 import space.xiaocai.data.*;
@@ -13,7 +14,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class ChatApiImpl implements ChatApi {
-
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+    private static final String KEY = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Ik1UaEVOVUpHTkVNMVFURTRNMEZCTWpkQ05UZzVNRFUxUlRVd1FVSkRNRU13UmtGRVFrRXpSZyJ9.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL3Byb2ZpbGUiOnsiZW1haWwiOiJ4aWFvY2FpOTUyN0BvdXRsb29rLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlfSwiaHR0cHM6Ly9hcGkub3BlbmFpLmNvbS9hdXRoIjp7InVzZXJfaWQiOiJ1c2VyLTNRYzN6VnJLTjNOY3pRWUxaTWduSElveCJ9LCJpc3MiOiJodHRwczovL2F1dGgwLm9wZW5haS5jb20vIiwic3ViIjoid2luZG93c2xpdmV8ODBhY2ExMjEyOTFhZTdkMyIsImF1ZCI6WyJodHRwczovL2FwaS5vcGVuYWkuY29tL3YxIiwiaHR0cHM6Ly9vcGVuYWkub3BlbmFpLmF1dGgwYXBwLmNvbS91c2VyaW5mbyJdLCJpYXQiOjE2OTQ2NjAwNjIsImV4cCI6MTY5NTg2OTY2MiwiYXpwIjoiVGRKSWNiZTE2V29USHROOTVueXl3aDVFNHlPbzZJdEciLCJzY29wZSI6Im9wZW5pZCBlbWFpbCBwcm9maWxlIG1vZGVsLnJlYWQgbW9kZWwucmVxdWVzdCBvcmdhbml6YXRpb24ucmVhZCBvcmdhbml6YXRpb24ud3JpdGUgb2ZmbGluZV9hY2Nlc3MifQ.0FSmEuVjSFSpygOz4D3QLpLFpWqpZZIgqff_tdl1Pi6Tk4sL1o6JhLqsx5TfGidzfUNyKPSxepaYNKzYYZmVKBWIg-iILMkVlHdrYyYAr4VGIkHqZOUUoPOYonX_4hIHkbzhesvGANIANjdRkQZNnsvlUmoQbdUaYvFG4YBVdZxiLxEIBuWiKT-QoLu2EIsx__z0XcAL1R-j2jmR9PrxQM8RWvrY7z-c7kBpCjUi9IENsf5LJSfsc0VfQt491IfTarzG9575wGElAYtH9MeLNLRT32kyCHVs_Iv9PN6n_RSlRLp4mSwccHH74_qRtTD3wArNil471Q9Joyjr05Uq4w";
     private final OkHttpClient client;
     private final Gson gson;
     private final DataManager dataManager;
@@ -34,6 +36,7 @@ public class ChatApiImpl implements ChatApi {
     public ChatResponse chat(ChatRequest chatRequest) {
         long startTime = System.currentTimeMillis();
         String url = "http://127.0.0.1:8070/v1/chat/completions";
+        url = "http://170.178.212.80:8080/imitate/v1/chat/completions";
         String message = chatRequest.content();
         ChatRequestMessage requestMessage = ChatRequestMessage.create("user", message);
         LogUtil.logInfo("chat messages size:%s",chatRequestMessages.size());
@@ -49,6 +52,7 @@ public class ChatApiImpl implements ChatApi {
         String jsonBody = gson.toJson(chatRealRequest);
         LogUtil.logInfo("jsonBody:%s", jsonBody);
         Request request = new Request.Builder()
+                .header(AUTHORIZATION_HEADER, "Bearer " + KEY)
                 .url(url)
                 .post(okhttp3.RequestBody.create(jsonBody, MediaType.parse("application/json")))
                 .build();
