@@ -1,7 +1,6 @@
 package space.xiaocai.impl;
 
 import com.google.gson.Gson;
-import io.netty.handler.codec.Headers;
 import okhttp3.*;
 import space.xiaocai.api.ChatApi;
 import space.xiaocai.data.*;
@@ -10,7 +9,9 @@ import space.xiaocai.util.LogUtil;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 public class ChatApiImpl implements ChatApi {
@@ -19,7 +20,7 @@ public class ChatApiImpl implements ChatApi {
     private final OkHttpClient client;
     private final Gson gson;
     private final DataManager dataManager;
-    private final List<ChatRequestMessage> chatRequestMessages;
+    private final Map<String, List<ChatRequestMessage>> ipChatMsgRecords;
 
     public ChatApiImpl(Gson gson, DataManager dataManager) {
         this.gson = gson;
@@ -29,7 +30,7 @@ public class ChatApiImpl implements ChatApi {
                 .readTimeout(100, TimeUnit.SECONDS)
                 .writeTimeout(100, TimeUnit.SECONDS)
                 .build();
-        chatRequestMessages = new ArrayList<>();
+        ipChatMsgRecords = new HashMap<>();
     }
 
     @Override
@@ -39,15 +40,23 @@ public class ChatApiImpl implements ChatApi {
         url = "http://170.178.212.80:8080/imitate/v1/chat/completions";
         String message = chatRequest.content();
         ChatRequestMessage requestMessage = ChatRequestMessage.create("user", message);
-        LogUtil.logInfo("chat messages size:%s",chatRequestMessages.size());
-        if (chatRequestMessages.size() >= 6) {
-            chatRequestMessages.remove(0);
-            chatRequestMessages.remove(0);
+        List<ChatRequestMessage> messageList;
+        if (ipChatMsgRecords.containsKey(chatRequest.ip())) {
+            messageList = ipChatMsgRecords.get(chatRequest.ip());
+            if (messageList.size() >= 10) {
+                messageList.remove(0);
+                messageList.remove(0);
+            }
+        } else {
+            messageList = new ArrayList<>();
+            ipChatMsgRecords.put(chatRequest.ip(), messageList);
         }
-        chatRequestMessages.add(requestMessage);
+        LogUtil.logInfo("chat url:%s,chat messages size:%s", chatRequest.ip(), messageList.size());
+
+        messageList.add(requestMessage);
 
         //List<ChatRequestMessage> chatRequestMessages = Collections.singletonList(requestMessage);
-        ChatRealRequest chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", chatRequestMessages);
+        ChatRealRequest chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", messageList);
 
         String jsonBody = gson.toJson(chatRealRequest);
         LogUtil.logInfo("jsonBody:%s", jsonBody);
@@ -74,7 +83,7 @@ public class ChatApiImpl implements ChatApi {
             long saveId = dataManager.saveChat(chatResponse);
             LogUtil.logInfo("insert id:%s", saveId);
 
-            chatRequestMessages.add(ChatRequestMessage.create("assistant", chatResponse.content()));
+            messageList.add(ChatRequestMessage.create("assistant", chatResponse.content()));
 
             return chatResponse;
         } catch (IOException e) {

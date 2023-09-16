@@ -16,6 +16,8 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import io.netty.handler.codec.HeadersUtils;
+import okhttp3.internal.http2.Header;
 import org.apache.commons.math3.util.Pair;
 
 import com.google.gson.Gson;
@@ -23,11 +25,13 @@ import com.google.gson.Gson;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.util.CharsetUtil;
-import space.xiaocai.annotations.RequestBody;
-import space.xiaocai.annotations.RequestMapper;
-import space.xiaocai.annotations.RequestPath;
-import space.xiaocai.annotations.RequestQuery;
+import space.xiaocai.annotations.*;
 import space.xiaocai.api.Enums;
+import space.xiaocai.api.RequestParamParser;
+import space.xiaocai.data.ChatRequest;
+import space.xiaocai.impl.ChatRequestParser;
+import space.xiaocai.impl.SimpleRequestParser;
+import space.xiaocai.util.Const;
 import space.xiaocai.util.LogUtil;
 
 /**
@@ -120,7 +124,13 @@ public class Router {
                     try {
                         String jsonString = request.content().toString(CharsetUtil.UTF_8);
                         LogUtil.logInfo("jsonString:%s", jsonString);
-                        params.add(gson.fromJson(jsonString, typeValue));
+                        RequestParamParser<Object> paramParser = null;
+                        if (typeValue.isAnnotationPresent(IPAddressParam.class)) {
+                            paramParser = new ChatRequestParser(gson, getRequestIp(request));
+                        } else {
+                            paramParser = new SimpleRequestParser<>(gson, typeValue);
+                        }
+                        params.add(paramParser.parse(jsonString));
                     } catch (Exception e) {
                         LogUtil.logError("gson request body error:%s", e);
                     }
@@ -131,6 +141,13 @@ public class Router {
             }
         }
         return params;
+    }
+
+    private String getRequestIp(@Nonnull FullHttpRequest request) {
+        if (request.headers().contains("X-Real-IP")) {
+            return request.headers().get("X-Real-IP");
+        }
+        return Const.EMPTY;
     }
 
     private Enums.RequestMethod parseHttpMethod(HttpMethod httpMethod) {
