@@ -74,11 +74,12 @@ public class DataManager {
                 prepareStatement.execute(); // 选择数据库
             }
             try (PreparedStatement prepareStatement = connection.prepareStatement(
-                    "INSERT INTO chat_ai (title, content, date) VALUES (?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+                    "INSERT INTO chat_ai (title, content, date, ipAddress) VALUES (?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
                 prepareStatement.setString(1, chatResponse.title());
                 prepareStatement.setString(2, chatResponse.content());
                 Date date = new Date(chatResponse.dateTime());
                 prepareStatement.setDate(3, date);
+                prepareStatement.setString(4, chatResponse.ipAddress());
                 int n = prepareStatement.executeUpdate();
                 LogUtil.logInfo("save chat num:%s", n);
                 try (ResultSet generatedKeys = prepareStatement.getGeneratedKeys()) {
@@ -110,7 +111,7 @@ public class DataManager {
                 try (ResultSet resultSet = prepareStatement.executeQuery()) {
                     while (resultSet.next()) {
                         ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
-                                resultSet.getDate("date").getTime(), 0);
+                                resultSet.getDate("date").getTime(), 0, resultSet.getString("ipAddress"));
                         chatResponses.add(chatResponse);
                     }
                     return chatResponses;
@@ -133,7 +134,7 @@ public class DataManager {
                 try (ResultSet resultSet = prepareStatement.executeQuery()) {
                     while (resultSet.next()) {
                         ChatResponse chatResponse = ChatResponse.create(resultSet.getString("content"), resultSet.getString("title"),
-                                resultSet.getDate("date").getTime(), 0);
+                                resultSet.getDate("date").getTime(), 0, resultSet.getString("ipAddress"));
                         chatResponses.add(chatResponse);
                     }
                     return chatResponses;

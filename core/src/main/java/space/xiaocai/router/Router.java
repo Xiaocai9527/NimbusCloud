@@ -16,8 +16,6 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-import io.netty.handler.codec.HeadersUtils;
-import okhttp3.internal.http2.Header;
 import org.apache.commons.math3.util.Pair;
 
 import com.google.gson.Gson;
@@ -28,8 +26,7 @@ import io.netty.util.CharsetUtil;
 import space.xiaocai.annotations.*;
 import space.xiaocai.api.Enums;
 import space.xiaocai.api.RequestParamParser;
-import space.xiaocai.data.ChatRequest;
-import space.xiaocai.impl.ChatRequestParser;
+import space.xiaocai.impl.IpAddressRequestParser;
 import space.xiaocai.impl.SimpleRequestParser;
 import space.xiaocai.util.Const;
 import space.xiaocai.util.LogUtil;
@@ -133,8 +130,8 @@ public class Router {
                         String jsonString = request.content().toString(CharsetUtil.UTF_8);
                         LogUtil.logInfo("jsonString:%s", jsonString);
                         RequestParamParser<Object> paramParser = null;
-                        if (typeValue.isAnnotationPresent(IPAddressParam.class)) {
-                            paramParser = new ChatRequestParser(gson, getRequestIp(request));
+                        if (typeValue.isAnnotationPresent(IPAddress.class)) {
+                            paramParser = new IpAddressRequestParser(gson, typeValue, getRequestIp(request));
                         } else {
                             paramParser = new SimpleRequestParser<>(gson, typeValue);
                         }

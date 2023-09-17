@@ -6,7 +6,6 @@ import space.xiaocai.api.ChatApi;
 import space.xiaocai.configs.AppConfig;
 import space.xiaocai.data.*;
 import space.xiaocai.db.DataManager;
-import space.xiaocai.util.Const;
 import space.xiaocai.util.LogUtil;
 
 import java.io.IOException;
@@ -43,17 +42,18 @@ public class ChatApiImpl implements ChatApi {
         String message = chatRequest.content();
         ChatRequestMessage requestMessage = ChatRequestMessage.create("user", message);
         List<ChatRequestMessage> messageList;
-        if (ipChatMsgRecords.containsKey(chatRequest.ip())) {
-            messageList = ipChatMsgRecords.get(chatRequest.ip());
+        if (ipChatMsgRecords.containsKey(chatRequest.ipAddress())) {
+            messageList = ipChatMsgRecords.get(chatRequest.ipAddress());
             if (messageList.size() >= 10) {
                 messageList.remove(0);
                 messageList.remove(0);
             }
         } else {
             messageList = new ArrayList<>();
-            ipChatMsgRecords.put(chatRequest.ip(), messageList);
+            ipChatMsgRecords.put(chatRequest.ipAddress(), messageList);
         }
-        LogUtil.logInfo("chat url:%s,chat messages size:%s", chatRequest.ip(), messageList.size());
+        LogUtil.logInfo("chat server ip nums:%s,chat url:%s,chat messages size:%s", ipChatMsgRecords.size(),
+                chatRequest.ipAddress(), messageList.size());
 
         messageList.add(requestMessage);
 
@@ -81,7 +81,7 @@ public class ChatApiImpl implements ChatApi {
             // 计算执行时间并转换为秒
             double elapsedTimeInSeconds = (endTime - startTime) / 1000.0; // 将毫秒转换为秒
             ChatResponse chatResponse = ChatResponse.create(chatRealResponse.choices().get(0).message().content(),
-                    chatRequest.content(), System.currentTimeMillis(), elapsedTimeInSeconds);
+                    chatRequest.content(), System.currentTimeMillis(), elapsedTimeInSeconds, chatRequest.ipAddress());
             long saveId = dataManager.saveChat(chatResponse);
             LogUtil.logInfo("insert id:%s", saveId);
 
