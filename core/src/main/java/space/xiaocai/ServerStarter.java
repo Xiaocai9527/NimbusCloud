@@ -12,6 +12,8 @@ import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.SimpleFormatter;
 
+import io.netty.handler.codec.Headers;
+import io.netty.handler.codec.http.HttpHeaderNames;
 import org.jetbrains.annotations.NotNull;
 
 import com.google.gson.Gson;
@@ -131,7 +133,15 @@ public class ServerStarter {
                         pipeline.addLast(new ChunkedWriteHandler());
 
                         //for cors
-                        CorsConfig corsConfig = CorsConfigBuilder.forAnyOrigin().allowNullOrigin().allowCredentials().build();
+                        CorsConfig corsConfig = CorsConfigBuilder
+                                .forAnyOrigin()
+                                .allowNullOrigin()
+                                .allowCredentials()
+                                // bug has been blocked by CORS policy: Request header field content-type is not
+                                // allowed by Access-Control-Allow-Headers in preflight response.
+                                // 所以需要添加允许 请求头 content-type
+                                .allowedRequestHeaders(HttpHeaderNames.CONTENT_TYPE)
+                                .build();
                         pipeline.addLast(new CorsHandler(corsConfig));
 
                         pipeline.addLast(new ApiHandler(router, gson));

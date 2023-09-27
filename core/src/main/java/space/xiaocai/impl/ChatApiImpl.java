@@ -2,6 +2,7 @@ package space.xiaocai.impl;
 
 import com.google.gson.Gson;
 import okhttp3.*;
+import org.jetbrains.annotations.NotNull;
 import space.xiaocai.api.ChatApi;
 import space.xiaocai.configs.AppConfig;
 import space.xiaocai.data.*;
@@ -90,6 +91,7 @@ public class ChatApiImpl implements ChatApi {
             return chatResponse;
         } catch (IOException e) {
             LogUtil.logError("chat request IOException e:%s", e);
+            ipChatMsgRecords.remove(chatRequest.ipAddress());
             throw new RuntimeException(e);
         }
     }

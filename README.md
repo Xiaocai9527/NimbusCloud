@@ -54,6 +54,8 @@ File server /Yunpan by netty, build project by gradle
 
 ### Jenkins 持续集成
 
+### Gitlab 搭建
+
 ### 设计模式
 
 ### 内网穿透方案设计与实现

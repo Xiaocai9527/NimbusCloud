@@ -149,8 +149,9 @@ public class Router {
     }
 
     private String getRequestIp(@Nonnull FullHttpRequest request) {
-        if (request.headers().contains("X-Real-IP")) {
-            return request.headers().get("X-Real-IP");
+        if (request.headers().contains("X-Real-IP")
+            ||request.headers().contains("User-Agent")) {
+            return request.headers().get("X-Real-IP") +"_"+ request.headers().get("User-Agent");
         }
         return Const.EMPTY;
     }
