@@ -9,6 +9,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.*;
 import io.netty.util.ReferenceCountUtil;
+import space.xiaocai.annotations.Async;
 import space.xiaocai.router.Router;
 import space.xiaocai.util.LogUtil;
 
@@ -32,7 +33,7 @@ public class ApiHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
             ctx.fireChannelRead(msg);
         } else {
             try {
-                Object result = router.dispatch(msg);
+                Object result = router.dispatch(msg, ctx);
                 if (result == null) {
                     DefaultFullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK);
                     ChannelFuture channelFuture = ctx.writeAndFlush(response);
@@ -40,6 +41,10 @@ public class ApiHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
                         channelFuture.addListener(ChannelFutureListener.CLOSE);
                     }
                 } else {
+                    if (result.getClass().isAnnotationPresent(Async.class)) {
+                        LogUtil.logInfo("ignore ,since res is Async");
+                        return;
+                    }
                     String json = gson.toJson(result);
                     ByteBuf buf = Unpooled.wrappedBuffer(json.getBytes());
                     DefaultHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true);

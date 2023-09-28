@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 public class HttpResUtil {
-    private static final String SERVER_NAME = "Netty File Server";
+    public static final String SERVER_NAME = "XiaoCai AI File Server";
     private static final String DATE_FORMAT = "EEE, dd MMM yyyy HH:mm:ss zzz";
 
     public static void sendGetDirOk(File dir, ChannelHandlerContext ctx, HttpRequest request) {
@@ -74,5 +74,11 @@ public class HttpResUtil {
         headers.set(HttpHeaderNames.EXPIRES, dateFormat.format(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 24)));
         headers.set(HttpHeaderNames.CACHE_CONTROL, "private, max-age=86400");
         headers.set(HttpHeaderNames.LAST_MODIFIED, dateFormat.format(lastModified));
+    }
+
+    public static void serverError(@Nonnull ChannelHandlerContext ctx) {
+        HttpResponse response = new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+        response.headers().set(HttpHeaderNames.SERVER, SERVER_NAME);
+        ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
     }
 }

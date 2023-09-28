@@ -16,6 +16,7 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import io.netty.channel.ChannelHandlerContext;
 import org.apache.commons.math3.util.Pair;
 
 import com.google.gson.Gson;
@@ -26,9 +27,11 @@ import io.netty.util.CharsetUtil;
 import space.xiaocai.annotations.*;
 import space.xiaocai.api.Enums;
 import space.xiaocai.api.RequestParamParser;
-import space.xiaocai.impl.IpAddressRequestParser;
+import space.xiaocai.impl.AsyncRequestParser;
+import space.xiaocai.impl.RequestWithIpParser;
 import space.xiaocai.impl.SimpleRequestParser;
 import space.xiaocai.util.Const;
+import space.xiaocai.util.HttpResUtil;
 import space.xiaocai.util.LogUtil;
 
 /**
@@ -101,22 +104,23 @@ public class Router {
     }
 
     @Nullable
-    public Object dispatch(FullHttpRequest request) {
+    public Object dispatch(FullHttpRequest request, ChannelHandlerContext ctx) {
         String uri = request.uri();// /日志/server_log.log
         Map<Enums.RequestMethod, MethodValue> methodValueMap = methodMap.get(getKey(request.method().name(), uri));
         MethodValue methodValue = methodValueMap.get(parseHttpMethod(request.method()));
         if (methodValue != null) {
             try {
-                List<Object> params = parseParams(methodValue, request);
+                List<Object> params = parseParams(methodValue, request, ctx);
                 return methodValue.method().invoke(methodValue.instance(), params.toArray(new Object[0]));
             } catch (IllegalAccessException | InvocationTargetException e) {
                 LogUtil.logError("router dispatch error:%s", e);
+                HttpResUtil.serverError(ctx);
             }
         }
         return null;
     }
 
-    private List<Object> parseParams(MethodValue methodValue, FullHttpRequest request) {
+    private List<Object> parseParams(MethodValue methodValue, FullHttpRequest request, ChannelHandlerContext ctx) {
         List<Object> params = new ArrayList<>();
         // 需要知道 method 的参数值
         List<Pair<Enums.RequestParams, Class<?>>> paramTypes = methodValue.parmaTypes();
@@ -131,7 +135,11 @@ public class Router {
                         LogUtil.logInfo("jsonString:%s", jsonString);
                         RequestParamParser<Object> paramParser = null;
                         if (typeValue.isAnnotationPresent(IPAddress.class)) {
-                            paramParser = new IpAddressRequestParser(gson, typeValue, getRequestIp(request));
+                            if (methodValue.method().isAnnotationPresent(Async.class)) {
+                                paramParser = new AsyncRequestParser(gson, typeValue, getRequestIp(request), ctx);
+                            } else {
+                                paramParser = new RequestWithIpParser(gson, typeValue, getRequestIp(request));
+                            }
                         } else {
                             paramParser = new SimpleRequestParser<>(gson, typeValue);
                         }
