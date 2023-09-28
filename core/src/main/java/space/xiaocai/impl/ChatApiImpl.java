@@ -175,6 +175,8 @@ public class ChatApiImpl implements ChatApi {
 
         @Override
         public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
+            chatKeys.offer(key);
+            LogUtil.logInfo("onResponse offer chatKeys size:%s", chatKeys.size());
             String json = response.body().string();
             ChatRealResponse chatRealResponse = gson.fromJson(json, ChatRealResponse.class);
             LogUtil.logInfo("chatRealResponse:%s", chatRealResponse);
@@ -199,8 +201,6 @@ public class ChatApiImpl implements ChatApi {
             if (context != null) {
                 context.writeAndFlush(res).addListener(ChannelFutureListener.CLOSE);
             }
-            chatKeys.offer(key);
-            LogUtil.logInfo("onResponse offer chatKeys size:%s", chatKeys.size());
         }
     }
 
