@@ -165,41 +165,47 @@ public class ChatApiImpl implements ChatApi {
         @Override
         public void onFailure(@NotNull Call call, @NotNull IOException e) {
             LogUtil.logError("chat request IOException e:%s", e);
+            chatKeys.offer(key);
+            LogUtil.logInfo("onFailure offer chatKeys size:%s", chatKeys.size());
             ipChatMsgRecords.remove(chatRequest.ipAddress());
             HttpResponse response = new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR);
             response.headers().set(HttpHeaderNames.SERVER, SERVER_NAME);
             chatRequest.context().writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
-            chatKeys.offer(key);
-            LogUtil.logInfo("onFailure offer chatKeys size:%s", chatKeys.size());
         }
 
         @Override
         public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
             chatKeys.offer(key);
             LogUtil.logInfo("onResponse offer chatKeys size:%s", chatKeys.size());
-            String json = response.body().string();
-            ChatRealResponse chatRealResponse = gson.fromJson(json, ChatRealResponse.class);
-            LogUtil.logInfo("chatRealResponse:%s", chatRealResponse);
+            try {
+                String json = response.body().string();
+                ChatRealResponse chatRealResponse = gson.fromJson(json, ChatRealResponse.class);
+                LogUtil.logInfo("chatRealResponse:%s", chatRealResponse);
 
-            long endTime = System.currentTimeMillis(); // 记录结束时间（毫秒）
+                long endTime = System.currentTimeMillis(); // 记录结束时间（毫秒）
 
-            // 计算执行时间并转换为秒
-            double elapsedTimeInSeconds = (endTime - startTime) / 1000.0; // 将毫秒转换为秒
-            ChatResponse chatResponse = ChatResponse.create(chatRealResponse.choices().get(0).message().content(),
-                    chatRequest.content(), System.currentTimeMillis(), elapsedTimeInSeconds, chatRequest.ipAddress());
-            long saveId = dataManager.saveChat(chatResponse);
-            LogUtil.logInfo("insert id:%s", saveId);
+                // 计算执行时间并转换为秒
+                double elapsedTimeInSeconds = (endTime - startTime) / 1000.0; // 将毫秒转换为秒
+                ChatResponse chatResponse = ChatResponse.create(chatRealResponse.choices().get(0).message().content(),
+                        chatRequest.content(), System.currentTimeMillis(), elapsedTimeInSeconds, chatRequest.ipAddress());
+                long saveId = dataManager.saveChat(chatResponse);
+                LogUtil.logInfo("insert id:%s", saveId);
 
-            messageList.add(ChatRequestMessage.create("assistant", chatResponse.content()));
+                messageList.add(ChatRequestMessage.create("assistant", chatResponse.content()));
 
-            ByteBuf buf = Unpooled.wrappedBuffer(gson.toJson(chatResponse).getBytes());
-            DefaultHttpResponse res = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true);
-            HttpHeaders headers = res.headers();
-            headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
-            headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON);
-            ChannelHandlerContext context = chatRequest.context();
-            if (context != null) {
-                context.writeAndFlush(res).addListener(ChannelFutureListener.CLOSE);
+                ByteBuf buf = Unpooled.wrappedBuffer(gson.toJson(chatResponse).getBytes());
+                DefaultHttpResponse res = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true);
+                HttpHeaders headers = res.headers();
+                headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
+                headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON);
+                ChannelHandlerContext context = chatRequest.context();
+                if (context != null) {
+                    context.writeAndFlush(res).addListener(ChannelFutureListener.CLOSE);
+                }
+            } catch (Exception e) {
+                if (chatRequest.context() != null) {
+                    HttpResUtil.serverError(chatRequest.context());
+                }
             }
         }
     }
