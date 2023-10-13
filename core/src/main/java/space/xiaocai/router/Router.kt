@@ -81,6 +81,8 @@ class Router(private val gson: Gson) {
 
         return try {
             val params = parseParams(methodValue, request, ctx)
+            // * 表示展开数组操作符,*params.toTypedArray() 将 params 中的元素一个个传递给 invoke 方法，
+            // 使得这些元素成为可变参数
             methodValue.method().invoke(methodValue.instance(), *params.toTypedArray())
         } catch (e: IllegalAccessException) {
             LogUtil.logError("router dispatch error:$e")
@@ -115,8 +117,7 @@ class Router(private val gson: Gson) {
                                     RequestWithIpParser(gson, typeValue, getRequestIp(request))
                                 }
                             } else {
-                                val simpleRequestParser = SimpleRequestParser<Any>(gson, typeValue)
-                                simpleRequestParser
+                                SimpleRequestParser<Any>(gson, typeValue)
                             }
 
                         params.add(paramParser.parse(jsonString))

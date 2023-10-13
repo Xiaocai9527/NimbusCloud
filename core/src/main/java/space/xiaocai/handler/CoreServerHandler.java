@@ -5,8 +5,8 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpObject;
 import io.netty.handler.codec.http.HttpRequest;
-import space.xiaocai.processor.FileProcessor;
 import space.xiaocai.processor.FileGetProcessor;
+import space.xiaocai.processor.FileProcessor;
 import space.xiaocai.processor.FilePostProcessor;
 import space.xiaocai.util.LogUtil;
 

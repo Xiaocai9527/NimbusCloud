@@ -1,0 +1,202 @@
+package space.xiaocai.impl
+
+import com.google.gson.Gson
+import io.netty.buffer.ByteBuf
+import io.netty.buffer.Unpooled
+import io.netty.channel.ChannelFutureListener
+import io.netty.handler.codec.http.*
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
+import space.xiaocai.api.ChatApi
+import space.xiaocai.configs.AppConfig
+import space.xiaocai.data.*
+import space.xiaocai.db.DataManager
+import space.xiaocai.util.HttpResUtil
+import space.xiaocai.util.LogUtil
+import java.io.IOException
+import java.util.*
+import java.util.concurrent.BlockingQueue
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) : ChatApi {
+
+    // 伴生对象, 类似java 的类静态变量
+    companion object {
+        private const val AUTHORIZATION_HEADER = "Authorization"
+        private const val SERVER_NAME = HttpResUtil.SERVER_NAME
+    }
+
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(100, TimeUnit.SECONDS)
+        .readTimeout(100, TimeUnit.SECONDS)
+        .writeTimeout(100, TimeUnit.SECONDS)
+        .build()
+
+    private val ipChatMsgRecords = HashMap<String, MutableList<ChatRequestMessage>>()
+    private var chatKeys: BlockingQueue<String> = getChatKeys()
+
+    private fun getChatKeys(): BlockingQueue<String> {
+        return LinkedBlockingQueue(Arrays.asList(*AppConfig.getInstance().chatKey.split(",").toTypedArray()))
+    }
+
+    override fun chat(chatRequest: ChatRequest): ChatResponse {
+        val key: String
+        try {
+            LogUtil.logInfo("before take chatKeys size:${chatKeys.size}")
+            key = chatKeys.take()
+            LogUtil.logInfo("after take chatKeys size:${chatKeys.size}")
+        } catch (e: InterruptedException) {
+            LogUtil.logError("chat request IOException e:$e")
+            HttpResUtil.serverError(chatRequest.context()!!)
+            throw RuntimeException(e)
+        }
+
+        val appConfig = AppConfig.getInstance()
+        val url = appConfig.chatUrl
+        val message = chatRequest.content()
+        val requestMessage = ChatRequestMessage.create("user", message)
+        val messageList: MutableList<ChatRequestMessage>
+        if (ipChatMsgRecords.containsKey(chatRequest.ipAddress())) {
+            messageList = ipChatMsgRecords[chatRequest.ipAddress()]!!
+            if (messageList.size >= 10) {
+                messageList.removeAt(0)
+                messageList.removeAt(0)
+            }
+        } else {
+            messageList = ArrayList()
+            ipChatMsgRecords[chatRequest.ipAddress()!!] = messageList
+        }
+
+        LogUtil.logInfo(
+            "chat server ip nums:${ipChatMsgRecords.size},chat url:${
+                chatRequest.ipAddress()
+            },chat messages size:${messageList.size}"
+        )
+        messageList.add(requestMessage)
+
+        val chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", messageList)
+        val jsonBody = gson.toJson(chatRealRequest)
+        LogUtil.logInfo("jsonBody:$jsonBody")
+        val request = Request.Builder()
+            .header(AUTHORIZATION_HEADER, "Bearer $key")
+            .url(url)
+            .post(jsonBody.toRequestBody("application/json".toMediaTypeOrNull()))
+            .build()
+
+        val chatCallback = ChatCallback(
+            chatRequest,
+            dataManager,
+            messageList,
+            gson,
+            ipChatMsgRecords,
+            chatKeys,
+            key
+        )
+        client.newCall(request).enqueue(chatCallback)
+        return ChatResponse.EMPTY
+    }
+
+    override fun updateToken(tokens: ChatToken) {
+        val appConfig = AppConfig.getInstance()
+        val url = appConfig.updateTokenUrl
+        val chatKey = tokens.tokens().joinToString(",")
+        LogUtil.logInfo("updateToken chatKey:$chatKey")
+        appConfig.chatKey = chatKey
+        chatKeys = getChatKeys()
+        val requestBody = gson.toJson(tokens.tokens())
+        val body = requestBody.toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url(url)
+            .header("Content-Type", "application/json")
+            .header("Authorization", appConfig.authorization)
+            .patch(body)
+            .build()
+
+        try {
+            val response = client.newCall(request).execute()
+            if (!response.isSuccessful) {
+                LogUtil.logError(
+                    "updateToken request error, response code:${response.code}, message:${response.message}"
+                )
+                throw IOException("Unexpected code $response")
+            }
+            LogUtil.logInfo("updateToken success ,value:$tokens ")
+        } catch (e: IOException) {
+            LogUtil.logError("updateToken request IOException e:$e")
+            throw RuntimeException(e)
+        }
+    }
+
+    override fun getChatListToday(): List<ChatResponse> {
+        return dataManager.chatResponseToday
+    }
+
+    override fun getChatListSizeToday(): ChatCount {
+        return ChatCount.create(chatListToday.size)
+    }
+
+    override fun getChatListHistory(): List<ChatResponse> {
+        return dataManager.allChatResponse
+    }
+
+    private class ChatCallback(
+        private val chatRequest: ChatRequest,
+        private val dataManager: DataManager,
+        private val messageList: MutableList<ChatRequestMessage>,
+        private val gson: Gson,
+        private val ipChatMsgRecords: MutableMap<String, MutableList<ChatRequestMessage>>,
+        private val chatKeys: BlockingQueue<String>,
+        private val key: String
+    ) : Callback {
+
+        private val startTime: Long = System.currentTimeMillis()
+
+        override fun onFailure(call: Call, e: IOException) {
+            LogUtil.logError("chat request IOException e:$e")
+            chatKeys.offer(key)
+            LogUtil.logInfo("onFailure offer chatKeys size:${chatKeys.size}")
+            ipChatMsgRecords.remove(chatRequest.ipAddress())
+            val response = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR)
+            response.headers().set(HttpHeaderNames.SERVER, SERVER_NAME)
+            chatRequest.context()?.writeAndFlush(response)?.addListener(ChannelFutureListener.CLOSE)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            chatKeys.offer(key)
+            LogUtil.logInfo("onResponse offer chatKeys size:${chatKeys.size}")
+            try {
+                val json = response.body!!.string()
+                val chatRealResponse = gson.fromJson(json, ChatRealResponse::class.java)
+                LogUtil.logInfo("chatRealResponse:$chatRealResponse")
+
+                val endTime = System.currentTimeMillis()
+
+                // 计算执行时间并转换为秒
+                val elapsedTimeInSeconds = (endTime - startTime) / 1000.0
+                val chatResponse = ChatResponse.create(
+                    chatRealResponse.choices()[0].message().content(),
+                    chatRequest.content(),
+                    System.currentTimeMillis(),
+                    elapsedTimeInSeconds,
+                    chatRequest.ipAddress()
+                )
+                val saveId = dataManager.saveChat(chatResponse)
+                LogUtil.logInfo("insert id:$saveId")
+
+                messageList.add(ChatRequestMessage.create("assistant", chatResponse.content()))
+
+                val buf: ByteBuf = Unpooled.wrappedBuffer(gson.toJson(chatResponse).toByteArray())
+                val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true)
+                val headers = res.headers()
+                headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
+                headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+                val context = chatRequest.context()
+                context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
+            } catch (e: Exception) {
+                HttpResUtil.serverError(chatRequest.context()!!)
+            }
+        }
+    }
+}
