@@ -38,7 +38,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
     private var chatKeys: BlockingQueue<String> = getChatKeys()
 
     private fun getChatKeys(): BlockingQueue<String> {
-        return LinkedBlockingQueue(Arrays.asList(*AppConfig.getInstance().chatKey.split(",").toTypedArray()))
+        return LinkedBlockingQueue(listOf(*AppConfig.getInstance().chatKey.split(",").toTypedArray()))
     }
 
     override fun chat(chatRequest: ChatRequest): ChatResponse {
@@ -157,7 +157,15 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             LogUtil.logError("chat request IOException e:$e")
             chatKeys.offer(key)
             LogUtil.logInfo("onFailure offer chatKeys size:${chatKeys.size}")
-            ipChatMsgRecords.remove(chatRequest.ipAddress())
+            //do not remove all, remove last question and first qa
+            if (messageList.size > 2) {
+                messageList.removeAt(messageList.size - 1)
+                messageList.removeAt(0)
+                messageList.removeAt(0)
+            }
+            if (messageList.isEmpty()) {
+                ipChatMsgRecords.remove(chatRequest.ipAddress())
+            }
             val response = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR)
             response.headers().set(HttpHeaderNames.SERVER, SERVER_NAME)
             chatRequest.context()?.writeAndFlush(response)?.addListener(ChannelFutureListener.CLOSE)
