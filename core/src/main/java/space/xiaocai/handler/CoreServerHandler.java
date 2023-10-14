@@ -46,7 +46,6 @@ public class CoreServerHandler extends SimpleChannelInboundHandler<HttpObject> {
             if (decode.length() > 0) {
                 file = new File(file, decode);
             }
-            LogUtil.logInfo("method:%s", httpRequest.method().name());
             if (httpRequest.method() == HttpMethod.GET) {
                 fileProcessor = new FileGetProcessor(httpRequest, ctx);
             } else if (httpRequest.method() == HttpMethod.POST) {

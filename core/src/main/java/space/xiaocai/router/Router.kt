@@ -66,7 +66,6 @@ class Router(private val gson: Gson) {
     fun filter(request: FullHttpRequest): Boolean {
         val uri = request.uri()
         val methodValueMap = methodMap[getKey(request.method().name(), uri)]
-        LogUtil.logInfo("methodMap:$methodMap")
         return methodValueMap == null || !methodValueMap.containsKey(parseHttpMethod(request.method()))
     }
 

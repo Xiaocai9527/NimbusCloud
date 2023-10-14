@@ -27,8 +27,7 @@ public class ApiHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest msg) throws Exception {
         boolean filter = router.filter(msg);
-        LogUtil.logInfo("request uri:%s; filter:%b", msg.uri(), filter);
-        LogUtil.logInfo("request headers:%s", msg.headers().toString());
+        LogUtil.logInfo("ApiHandler request uri:%s; filter:%b", msg.uri(), filter);
         if (filter) {
             ctx.fireChannelRead(msg);
         } else {

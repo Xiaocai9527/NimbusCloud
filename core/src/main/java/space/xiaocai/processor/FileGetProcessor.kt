@@ -28,8 +28,7 @@ class FileGetProcessor(private val request: HttpRequest, private val ctx: Channe
     private val host: String = request.headers().get(HttpHeaderNames.HOST)
 
     init {
-        LogUtil.logInfo("request headers:%s", request.headers().toString())
-        LogUtil.logInfo("mHost:%s , referrer:%s", host, request.headers().get(HttpHeaderNames.REFERER))
+        LogUtil.logInfo("FileGetProcessor request headers:%s", request.headers().toString())
     }
 
     override fun handleFile(file: File) {
@@ -37,7 +36,6 @@ class FileGetProcessor(private val request: HttpRequest, private val ctx: Channe
             HttpResUtil.sendError(ctx, HttpResponseStatus.NOT_FOUND, "file not found")
             return
         }
-        LogUtil.logInfo("file is dir:${file.isDirectory}")
         if (file.isDirectory) {
             handleDir(file, ctx)
         } else {

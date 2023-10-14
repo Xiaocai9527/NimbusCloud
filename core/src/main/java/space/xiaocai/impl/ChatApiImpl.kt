@@ -78,7 +78,6 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
         val chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", messageList)
         val jsonBody = gson.toJson(chatRealRequest)
-        LogUtil.logInfo("jsonBody:$jsonBody")
         val request = Request.Builder()
             .header(AUTHORIZATION_HEADER, "Bearer $key")
             .url(url)
@@ -177,7 +176,6 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             try {
                 val json = response.body!!.string()
                 val chatRealResponse = gson.fromJson(json, ChatRealResponse::class.java)
-                LogUtil.logInfo("chatRealResponse:$chatRealResponse")
 
                 val endTime = System.currentTimeMillis()
 
