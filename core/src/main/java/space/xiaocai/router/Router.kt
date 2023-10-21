@@ -102,7 +102,7 @@ class Router(private val gson: Gson) {
             val param = paramType.key
             val typeValue = paramType.value
 
-            when (param) {
+            when (param!!) {
                 Enums.RequestParams.REQUEST_BODY -> {
                     try {
                         val jsonString = request.content().toString(CharsetUtil.UTF_8)

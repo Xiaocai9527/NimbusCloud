@@ -15,64 +15,67 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLConnection
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.*
 import java.util.regex.Pattern
 
 class FileGetProcessor(private val request: HttpRequest, private val ctx: ChannelHandlerContext) : FileProcessor {
-
-    companion object {
-        private val pattern = Pattern.compile("\\.log(\\.\\d+)?$")
-    }
-
     private val currentUri: String = request.uri()
-    private val host: String = request.headers().get(HttpHeaderNames.HOST)
+    private val host: String
 
     init {
-        LogUtil.logInfo("FileGetProcessor request headers:%s", request.headers().toString())
+        val headers = request.headers()
+        host = headers[HttpHeaderNames.HOST]
+        LogUtil.logInfo("FileGetProcessor request headers:%s", headers.toString())
     }
 
+    @Throws(IOException::class)
     override fun handleFile(file: File) {
         if (!file.exists()) {
             HttpResUtil.sendError(ctx, HttpResponseStatus.NOT_FOUND, "file not found")
             return
         }
-        if (file.isDirectory) {
+        if (file.isDirectory()) {
             handleDir(file, ctx)
         } else {
-            try {
-                handleFile(file, ctx)
-            } catch (e: IOException) {
-                LogUtil.logError("handleFile error: ${e.message}")
-            }
+            handleFile(file, ctx)
         }
     }
 
     private fun handleDir(dir: File, ctx: ChannelHandlerContext) {
         try {
-            Files.list(Paths.get(dir.path))
-                .filter { path -> path.toString().endsWith(".apk") }
-                .forEach { path ->
-                    val replace = path.fileName.toString().replace(".apk", ".png")
-                    try {
-                        val uri = URI("http://$host$currentUri${path.fileName}")
-                        QRCodeGenerator.generateQRCode(uri.toString(), "$path$currentUri$replace")
-                    } catch (e: URISyntaxException) {
-                        LogUtil.logError("uri error:${e.message}")
+            Files.list(Paths.get(dir.path)).use { paths ->
+                paths.filter { path: Path -> path.toString().endsWith(".apk") }
+                    .forEach { path: Path ->
+                        val replace = path.fileName.toString().replace(".apk", ".png")
+                        try {
+                            val uri = URI("http://" + host + currentUri + path.fileName)
+                            QRCodeGenerator.generateQRCode(uri.toString(), path.toString() + currentUri + replace)
+                        } catch (e: URISyntaxException) {
+                            LogUtil.logError("uri error:%s", e.message)
+                        }
                     }
-                }
+            }
         } catch (e: IOException) {
-            LogUtil.logError("handleDir generate qrcode error :${e.message}")
+            LogUtil.logError("handleDir generate qrcode error :%s", e.message)
         }
-
         HttpResUtil.sendGetDirOk(dir, ctx, request)
     }
 
+    @Throws(IOException::class)
     private fun handleFile(file: File, ctx: ChannelHandlerContext) {
-        val name = file.name
-
+        // 针对 文件 和 流媒体作区分处理
+        val name = file.getName()
+        // 如果流媒体文件不使用 PARTIAL_CONTENT, 那么浏览器只会先把文件整体都下载下来才开始播放。
+        // 此时浏览器不支持随意的seek 播放
         if (name.endsWith(".mp4") || name.endsWith(".mp3")) {
             MediaResourceUtil.useRandomAccessFile(request, file, ctx)
         } else {
+            // 使用RandomAccessFile而不是直接使用File主要是为了支持文件随机访问。File是Java中用于表示文件和目录路径名的类，
+            // 它只提供了一些基本的文件操作方法，如文件创建、删除、重命名等，但是它不能直接访问文件的内容。
+            // 而RandomAccessFile是一个可以支持文件随机访问的类，它提供了一些方法，如seek()、read()、write()等，
+            // 可以在文件中定位、读取、写入数据。在这段代码中，使用RandomAccessFile来读取文件内容，可以更加灵活地控制文件的读取和传输，以及支持大文件的传输。
             var raf: RandomAccessFile? = null
             var fileLength: Long = -1
             try {
@@ -86,51 +89,101 @@ class FileGetProcessor(private val request: HttpRequest, private val ctx: Channe
                     raf.close()
                 }
             }
-
-            val response = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
-            val guessName = URLConnection.guessContentTypeFromName(name)
-            LogUtil.logInfo("guessName:$guessName")
-            response.headers().set(HttpHeaderNames.CONTENT_TYPE, guessName ?: "application/octet-stream")
-
-            response.headers().set(HttpHeaderNames.CONTENT_LENGTH, fileLength)
-            if (HttpUtil.isKeepAlive(request)) {
-                response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE)
+            // 注意这里不要写成了 DefaultFullHttpResponse ，
+            // DefaultFullHttpResponse 和 DefaultHttpResponse 区别
+            /**
+             * DefaultHttpResponse 是一个不带有消息体的 HTTP 响应消息。它包括 HTTP 版本、状态码、响应头等信息，但不包括消息体。通常在 HTTP GET 请求的响应中使用。
+             * DefaultFullHttpResponse 则是一个带有消息体的 HTTP 响应消息。除了包含 HTTP 版本、状态码、响应头等信息外，还包括响应的消息体。通常在 HTTP POST 请求的响应中使用。
+             * 因此，DefaultFullHttpResponse 比 DefaultHttpResponse 更加完整，能够包含更多的信息。
+             */
+            val response: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+            var guessName = URLConnection.guessContentTypeFromName(name)
+            LogUtil.logInfo("guessName:%s", guessName)
+            if (name.endsWith(".cpp")) {
+                guessName = "text/x-cpp-source"
+            } else if (name.endsWith(".java")) {
+                guessName = "text/x-java-source"
+            } else if (name.endsWith(".gradle")) {
+                guessName = "text/x-gradle-source"
+            } else if (name.endsWith(".log") || pattern.matcher(name).find()) {
+                guessName = "text/x-log-source"
+            } else if (name.endsWith(".sh")) {
+                guessName = "text/x-sh-source"
             }
-            response.headers().set(HttpHeaderNames.TRANSFER_ENCODING, HttpHeaderValues.CHUNKED)
+            if (guessName != null) {
+                guessName += ";charset=UTF-8"
+            }
+            response.headers()[HttpHeaderNames.CONTENT_TYPE] =
+                Objects.requireNonNullElse(guessName, "application/octet-stream")
+
+//            if (name.endsWith(".pdf")) {
+//                response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/pdf");
+//                //在浏览器中打开PDF文件，可以将Content-Disposition属性设置为"inline"
+//                response.headers().set(HttpHeaderNames.CONTENT_DISPOSITION, "inline; filename=\"" + file.getName() + "\"");
+//            } else {
+//                response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/octet-stream");
+//                //值为"attachment; filename=xxx"，这意味着告诉客户端将响应正文作为附件进行下载，而不是直接在浏览器中打开
+//                response.headers().set(HttpHeaderNames.CONTENT_DISPOSITION, "attachment; filename=\"" + file.getName() + "\"");
+//            }
+            response.headers()[HttpHeaderNames.CONTENT_LENGTH] = fileLength
+            if (HttpUtil.isKeepAlive(request)) {
+                response.headers()[HttpHeaderNames.CONNECTION] = HttpHeaderValues.KEEP_ALIVE
+            }
+            response.headers()[HttpHeaderNames.TRANSFER_ENCODING] = HttpHeaderValues.CHUNKED
             ctx.write(response)
-
             val runtime = Runtime.getRuntime()
-            val totalMemory = runtime.totalMemory()
-            val freeMemory = runtime.freeMemory()
-            LogUtil.logInfo("totalMemory:$totalMemory ; freeMemory:$freeMemory")
-
-            val sendFileFuture: ChannelFuture
-            if (ctx.pipeline().get(SslHandler::class.java) == null) {
-                sendFileFuture = ctx.write(DefaultFileRegion(raf!!.channel, 0, fileLength), ctx.newProgressivePromise())
+            val totalMemory = runtime.totalMemory() // 获取JVM当前的总内存
+            val freeMemory = runtime.freeMemory() // 获取JVM当前的空闲内存
+            LogUtil.logInfo("totalMemory:%s ; freeMemory:%s", totalMemory, freeMemory)
+            val sendFileFuture: ChannelFuture = if (ctx.pipeline().get(SslHandler::class.java) == null) {
+                // SSL not enabled - can use zero-copy file transfer.
+                // DefaultFileRegion可以更可靠地传输大文件，并提供了进度反馈功能。
+                // DefaultFileRegion支持传输任意大小的文件，因为它可以将文件映射到内存中，
+                // 而不是将整个文件读取到内存中，从而避免了内存溢出的风险。
+                ctx.write(DefaultFileRegion(raf!!.getChannel(), 0, fileLength), ctx.newProgressivePromise())
             } else {
+                // ssl enabled 的时候, 数据会加密, 无法做到零拷贝
+                // SSL enabled - cannot use zero-copy file transfer.
+                // 使用 chunkedFile, chunkedFile 特点是分段传输,
+                // response header need add transfer-encoding: chunked
                 val chunkedFile = ChunkedFile(raf)
                 val chunkedInput = HttpChunkedInput(chunkedFile)
-                sendFileFuture = ctx.write(chunkedInput, ctx.newProgressivePromise())
+                ctx.write(chunkedInput, ctx.newProgressivePromise())
             }
 
+//                if (file.fileLength() < freeMemory / 8) {
+//                    //DefaultFileRegion可以更可靠地传输大文件，并提供了进度反馈功能。
+//                    //DefaultFileRegion支持传输任意大小的文件，因为它可以将文件映射到内存中，而不是将整个文件读取到内存中，从而避免了内存溢出的风险。
+//                    sendFileFuture = ctx.write(new DefaultFileRegion(raf.getChannel(), 0, fileLength), ctx.newProgressivePromise());
+//                } else {
+//                    ChunkedFile chunkedFile = new ChunkedFile(raf);
+//                    HttpChunkedInput chunkedInput = new HttpChunkedInput(chunkedFile);
+//                    sendFileFuture = ctx.write(chunkedInput, ctx.newProgressivePromise());
+//                }
             sendFileFuture.addListener(object : ChannelProgressiveFutureListener {
+                @Throws(Exception::class)
                 override fun operationProgressed(future: ChannelProgressiveFuture, progress: Long, total: Long) {
                     if (total < 0) {
-                        LogUtil.logInfo("Transfer progress: $progress")
+                        // Total file size is unknown
+                        LogUtil.logInfo("Transfer progress: %s", progress)
                     } else {
-                        LogUtil.logInfo("Transfer progress: $progress / $total")
+                        LogUtil.logInfo("Transfer progress: %s / %s", progress, total)
                     }
                 }
 
+                @Throws(Exception::class)
                 override fun operationComplete(future: ChannelProgressiveFuture) {
                     LogUtil.logInfo("Transfer complete.")
                 }
             })
-
             val lastContentFuture = ctx.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT)
             if (!HttpUtil.isKeepAlive(request)) {
                 lastContentFuture.addListener(ChannelFutureListener.CLOSE)
             }
         }
+    }
+
+    companion object {
+        private val pattern = Pattern.compile("\\.log(\\.\\d+)?$")
     }
 }
