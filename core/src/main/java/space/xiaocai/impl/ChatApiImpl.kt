@@ -15,10 +15,9 @@ import space.xiaocai.db.DataManager
 import space.xiaocai.util.HttpResUtil
 import space.xiaocai.util.LogUtil
 import java.io.IOException
+import java.net.ConnectException
 import java.util.*
-import java.util.concurrent.BlockingQueue
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.*
 
 class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) : ChatApi {
 
@@ -36,6 +35,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
     private val ipChatMsgRecords = HashMap<String, MutableList<ChatRequestMessage>>()
     private var chatKeys: BlockingQueue<String> = getChatKeys()
+    private val singleExecutors = Executors.newSingleThreadExecutor()
 
     private fun getChatKeys(): BlockingQueue<String> {
         return LinkedBlockingQueue(listOf(*AppConfig.getInstance().chatKey.split(",").toTypedArray()))
@@ -91,7 +91,8 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             gson,
             ipChatMsgRecords,
             chatKeys,
-            key
+            key,
+            singleExecutors
         )
         client.newCall(request).enqueue(chatCallback)
         return ChatResponse.EMPTY
@@ -147,13 +148,19 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         private val gson: Gson,
         private val ipChatMsgRecords: MutableMap<String, MutableList<ChatRequestMessage>>,
         private val chatKeys: BlockingQueue<String>,
-        private val key: String
+        private val key: String,
+        private val singleExecutors: ExecutorService
     ) : Callback {
 
         private val startTime: Long = System.currentTimeMillis()
 
         override fun onFailure(call: Call, e: IOException) {
             LogUtil.logError("chat request IOException e:$e")
+            if (e is ConnectException) {
+                singleExecutors.execute {
+                    trySsh2StartServer()
+                }
+            }
             chatKeys.offer(key)
             LogUtil.logInfo("onFailure offer chatKeys size:${chatKeys.size}")
             //do not remove all, remove last question and first qa
@@ -170,11 +177,41 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             chatRequest.context()?.writeAndFlush(response)?.addListener(ChannelFutureListener.CLOSE)
         }
 
+        private fun trySsh2StartServer() {
+            try {
+                // 创建一个包含要执行的命令的列表
+                val processBuilder = ProcessBuilder(
+                    "ssh", "root@142.171.83.97",
+                    "cd", "workspace/",
+                    "nohup", "./ninja", "run", "--arkose-gpt3-experiment",
+                    "> nohup.out", "2>&1", "&"
+                )
+
+                // 在控制台输出命令
+                LogUtil.logInfo("Command: %s", processBuilder.command().joinToString(" "))
+
+                // 启动进程
+                val process = processBuilder.start()
+
+                // 等待进程结束
+                val exitCode = process.waitFor()
+
+                // 输出进程的退出码
+                println("Exit Code: $exitCode")
+            } catch (e: IOException) {
+                e.printStackTrace()
+            } catch (e: InterruptedException) {
+                e.printStackTrace()
+            }
+        }
+
+        @Throws(IOException::class)
         override fun onResponse(call: Call, response: Response) {
             chatKeys.offer(key)
-            LogUtil.logInfo("onResponse offer chatKeys size:${chatKeys.size}")
+            LogUtil.logInfo("onResponse offer key :${key}; and chatKeys size:${chatKeys.size}")
             try {
                 val json = response.body!!.string()
+                LogUtil.logInfo("onResponse json:$json")
                 val chatRealResponse = gson.fromJson(json, ChatRealResponse::class.java)
 
                 val endTime = System.currentTimeMillis()
@@ -201,6 +238,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                 val context = chatRequest.context()
                 context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
             } catch (e: Exception) {
+                LogUtil.logError("onResponse error:${e}")
                 HttpResUtil.serverError(chatRequest.context()!!)
             }
         }
