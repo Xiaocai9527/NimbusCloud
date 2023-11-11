@@ -8,10 +8,12 @@ import io.netty.handler.codec.http.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
+import space.xiaocai.ServerStarter
 import space.xiaocai.api.ChatApi
 import space.xiaocai.configs.AppConfig
 import space.xiaocai.data.*
 import space.xiaocai.db.DataManager
+import space.xiaocai.util.Const
 import space.xiaocai.util.HttpResUtil
 import space.xiaocai.util.LogUtil
 import java.io.IOException
@@ -156,11 +158,6 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
         override fun onFailure(call: Call, e: IOException) {
             LogUtil.logError("chat request IOException e:$e")
-            if (e is ConnectException) {
-                singleExecutors.execute {
-                    trySsh2StartServer()
-                }
-            }
             chatKeys.offer(key)
             LogUtil.logInfo("onFailure offer chatKeys size:${chatKeys.size}")
             //do not remove all, remove last question and first qa
@@ -172,36 +169,49 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             if (messageList.isEmpty()) {
                 ipChatMsgRecords.remove(chatRequest.ipAddress())
             }
-            val response = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR)
-            response.headers().set(HttpHeaderNames.SERVER, SERVER_NAME)
-            chatRequest.context()?.writeAndFlush(response)?.addListener(ChannelFutureListener.CLOSE)
+            if (e is ConnectException) {
+                singleExecutors.execute {
+                    trySsh2StartServer()
+                }
+            }
+            writeAndFlush(OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0))
+        }
+
+        private fun writeAndFlush(chatResponse: OutChatResponse?) {
+            val buf: ByteBuf = Unpooled.wrappedBuffer(
+                gson.toJson(chatResponse).toByteArray()
+            )
+            val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true)
+            val headers = res.headers()
+            headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
+            headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+            val context = chatRequest.context()
+            context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
         }
 
         private fun trySsh2StartServer() {
             try {
-                // 创建一个包含要执行的命令的列表
-                val processBuilder = ProcessBuilder(
-                    "ssh", "root@142.171.83.97",
-                    "cd", "workspace/",
-                    "nohup", "./ninja", "run", "--arkose-gpt3-experiment",
-                    "> nohup.out", "2>&1", "&"
-                )
+                val scriptPath = "${ServerStarter.path}/tools/start_ssh_server.sh"
+                val processBuilder = ProcessBuilder("/bin/sh", scriptPath)
 
                 // 在控制台输出命令
-                LogUtil.logInfo("Command: %s", processBuilder.command().joinToString(" "))
+                LogUtil.logInfo("Executing script: $scriptPath")
 
-                // 启动进程
                 val process = processBuilder.start()
+                val inputStream = process.inputStream.bufferedReader().readText()
+                val errorStream = process.errorStream.bufferedReader().readText()
 
-                // 等待进程结束
+                // 等待进程执行完毕
                 val exitCode = process.waitFor()
-
-                // 输出进程的退出码
-                println("Exit Code: $exitCode")
+                LogUtil.logInfo("Output: $inputStream")
+                LogUtil.logInfo("Error: $errorStream")
+                LogUtil.logInfo("Exit code: $exitCode")
             } catch (e: IOException) {
                 e.printStackTrace()
+                LogUtil.logError("ssh server error:%s", e)
             } catch (e: InterruptedException) {
                 e.printStackTrace()
+                LogUtil.logError("ssh server error:%s", e)
             }
         }
 
@@ -230,17 +240,23 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
                 messageList.add(ChatRequestMessage.create("assistant", chatResponse.content()))
 
-                val buf: ByteBuf = Unpooled.wrappedBuffer(gson.toJson(chatResponse).toByteArray())
-                val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true)
-                val headers = res.headers()
-                headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
-                headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
-                val context = chatRequest.context()
-                context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
+                writeAndFlush(newChatResponse(chatResponse))
             } catch (e: Exception) {
+                writeAndFlush(OutChatResponse.create("服务器 token 过期, 请联系管理员更新...qq:838494268", Const.EMPTY, 0, 0.0))
                 LogUtil.logError("onResponse error:${e}")
-                HttpResUtil.serverError(chatRequest.context()!!)
             }
         }
+
+        private fun newChatResponse(chatResponse: ChatResponse): OutChatResponse? {
+            return OutChatResponse.create(
+                chatResponse.content(),
+                chatResponse.title(),
+                chatResponse.dateTime(),
+                chatResponse.thinkTime()
+            )
+        }
+
     }
+
+
 }

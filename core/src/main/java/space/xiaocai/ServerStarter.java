@@ -47,7 +47,7 @@ public class ServerStarter {
     private final int port;
     private final int bossThreads;
     private final int workerThreads;
-    private final String path;
+    public static String path;
     private final Router router;
     private final Gson gson;
     private ServerBootstrap serverBootstrap;
