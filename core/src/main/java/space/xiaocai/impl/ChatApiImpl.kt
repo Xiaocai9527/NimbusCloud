@@ -8,11 +8,13 @@ import io.netty.handler.codec.http.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.logging.HttpLoggingInterceptor
 import space.xiaocai.ServerStarter
 import space.xiaocai.api.ChatApi
 import space.xiaocai.configs.AppConfig
 import space.xiaocai.data.*
 import space.xiaocai.db.DataManager
+import space.xiaocai.interceptor.CustomLogger
 import space.xiaocai.interceptor.LoggingInterceptor
 import space.xiaocai.util.Const
 import space.xiaocai.util.HttpResUtil
@@ -30,11 +32,19 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         private const val SERVER_NAME = HttpResUtil.SERVER_NAME
     }
 
+    // 创建自定义 Logger 实例
+    private val customLogger = CustomLogger()
+
+    // 创建 HttpLoggingInterceptor 实例，并设置自定义 Logger
+    private val loggingInterceptor = HttpLoggingInterceptor(customLogger).apply {
+        level = HttpLoggingInterceptor.Level.BODY // 设置日志级别
+    }
+
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(100, TimeUnit.SECONDS)
         .readTimeout(100, TimeUnit.SECONDS)
         .writeTimeout(100, TimeUnit.SECONDS)
-        .addInterceptor(LoggingInterceptor())
+        .addInterceptor(loggingInterceptor)
         .build()
 
     private val ipChatMsgRecords = HashMap<String, MutableList<ChatRequestMessage>>()
@@ -82,14 +92,16 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
         val chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", messageList)
         val jsonBody = gson.toJson(chatRealRequest)
+        LogUtil.logInfo("jsonBody:${jsonBody}")
+        val body = jsonBody.toRequestBody("application/json".toMediaTypeOrNull())
         val request = Request.Builder()
             .header(AUTHORIZATION_HEADER, "Bearer $key")
             .header(HttpHeaderNames.CONTENT_TYPE.toString(), HttpHeaderValues.APPLICATION_JSON.toString())
             .url(url)
-            .post(jsonBody.toRequestBody("application/json".toMediaTypeOrNull()))
+            .post(body)
             .build()
 
-        LogUtil.logInfo("request header:%s,request body:%s", request.headers.toString(), request.body.toString())
+        LogUtil.logInfo("OkHttp Request: ${request.headers} _ ${request.body?.contentLength()} _ ${request.body?.contentType()}")
 
         val chatCallback = ChatCallback(
             chatRequest,
