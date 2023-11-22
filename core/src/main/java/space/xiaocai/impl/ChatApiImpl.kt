@@ -84,9 +84,12 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         val jsonBody = gson.toJson(chatRealRequest)
         val request = Request.Builder()
             .header(AUTHORIZATION_HEADER, "Bearer $key")
+            .header(HttpHeaderNames.CONTENT_TYPE.toString(), HttpHeaderValues.APPLICATION_JSON.toString())
             .url(url)
             .post(jsonBody.toRequestBody("application/json".toMediaTypeOrNull()))
             .build()
+
+        LogUtil.logInfo("request header:%s,request body:%s", request.headers.toString(), request.body.toString())
 
         val chatCallback = ChatCallback(
             chatRequest,
