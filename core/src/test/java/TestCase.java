@@ -14,10 +14,11 @@ public class TestCase {
 
     public static void main(String[] args) throws Exception {
 //        // JSON 数据
-//        String jsonInputString = "{\n" +
-//                "     \"model\": \"gpt-3.5-turbo\",\n" +
-//                "     \"messages\": [{\"role\":\"user\",\"content\":\"1111\"}]\n" +
-//                "   }";
+//        String jsonInputString = """
+//                {
+//                     "model": "gpt-3.5-turbo",
+//                     "messages": [{"role":"user","content":"1111"}]
+//                   }""";
 //
 //        // 创建 URL 对象
 //        try {
@@ -55,20 +56,18 @@ public class TestCase {
 //            e.printStackTrace();
 //        }
 
+        String jsonInputString = """
+                {
+                     "model": "gpt-3.5-turbo",
+                     "messages": [{"role":"user","content":"1111"}]
+                   }""";
         // 创建OkHttpClient实例，并添加日志拦截器
         OkHttpClient client = new OkHttpClient.Builder()
                 .addInterceptor(new HttpLoggingInterceptor(new CustomLogger()).setLevel(HttpLoggingInterceptor.Level.BODY))
                 .build();
         MediaType mediaType = MediaType.parse("application/json");
-        RequestBody body = RequestBody.create(mediaType, "{\n" +
-                "    \"model\": \"gpt-3.5-turbo\",\n" +
-                "    \"messages\": [\n" +
-                "        {\n" +
-                "            \"role\": \"user\",\n" +
-                "            \"content\": \"1111\"\n" +
-                "        }\n" +
-                "    ]\n" +
-                "}");
+        RequestBody body = RequestBody.create(mediaType, jsonInputString.getBytes());
+
         // 创建请求
         Request request = new Request.Builder()
                 .url("http://142.171.83.97:7999/v1/chat/completions")
