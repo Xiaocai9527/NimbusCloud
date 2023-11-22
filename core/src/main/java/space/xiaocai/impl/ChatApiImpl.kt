@@ -13,6 +13,7 @@ import space.xiaocai.api.ChatApi
 import space.xiaocai.configs.AppConfig
 import space.xiaocai.data.*
 import space.xiaocai.db.DataManager
+import space.xiaocai.interceptor.LoggingInterceptor
 import space.xiaocai.util.Const
 import space.xiaocai.util.HttpResUtil
 import space.xiaocai.util.LogUtil
@@ -33,6 +34,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         .connectTimeout(100, TimeUnit.SECONDS)
         .readTimeout(100, TimeUnit.SECONDS)
         .writeTimeout(100, TimeUnit.SECONDS)
+        .addInterceptor(LoggingInterceptor())
         .build()
 
     private val ipChatMsgRecords = HashMap<String, MutableList<ChatRequestMessage>>()
