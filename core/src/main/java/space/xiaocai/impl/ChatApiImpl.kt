@@ -15,7 +15,6 @@ import space.xiaocai.configs.AppConfig
 import space.xiaocai.data.*
 import space.xiaocai.db.DataManager
 import space.xiaocai.interceptor.CustomLogger
-import space.xiaocai.interceptor.LoggingInterceptor
 import space.xiaocai.util.Const
 import space.xiaocai.util.HttpResUtil
 import space.xiaocai.util.LogUtil
