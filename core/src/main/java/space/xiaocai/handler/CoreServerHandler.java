@@ -43,7 +43,7 @@ public class CoreServerHandler extends SimpleChannelInboundHandler<HttpObject> {
             if (decode.endsWith("/")) {
                 decode = decode.substring(0, decode.length() - 1);
             }
-            if (decode.length() > 0) {
+            if (!decode.isEmpty()) {
                 file = new File(file, decode);
             }
             if (httpRequest.method() == HttpMethod.GET) {
