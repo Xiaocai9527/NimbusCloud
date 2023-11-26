@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>小菜AI</title>
+    <link rel="stylesheet" type="text/css" href="styles.css">
+</head>
+<body>
+    <div id="main-container">
+        <div id="input-container">
+            <textarea style="font-size: 15px;" id="input-field"></textarea>
+            <button id="submit-button">更新</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            // ...
+
+            var inputField = document.getElementById("input-field");
+            var submitButton = document.getElementById("submit-button");
+
+            // 监听输入框的键盘按下事件
+            inputField.addEventListener("keydown", function(event) {
+                if (event.key === "Enter" && event.ctrlKey) {
+                    event.preventDefault(); // 阻止默认的 Enter 键行为（如换行）
+                    submitButton.click(); // 模拟点击提交按钮
+                }
+            });
+
+            submitButton.addEventListener("click", function() {
+                // 按钮进入加载状态
+                submitButton.disabled = true;
+                submitButton.innerHTML = "Loading...";
+
+                var inputValue = inputField.value;
+                var tokens = inputValue.split(","); 
+                var url = 'https://xiaocai.space/rest/api/v1/admin/tokens';
+                var data = {
+                    tokens: tokens
+                };
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                })
+                .then(function(response) {
+                    // 处理响应
+                    return response.json();
+                })
+                .then(function(data) {
+                    // 处理返回的数据
+                    console.log(data);
+                    // 按钮重置为原始状态
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = "更新";
+                })
+                .catch(function(error) {
+                    // 处理错误
+                    console.error(error);
+
+                    // 按钮重置为原始状态
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = "更新";
+                });
+            });
+        });
+    </script>
+</body>
+</html>

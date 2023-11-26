@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>笨笨猪🐷</title>
+    <link rel="stylesheet" type="text/css" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js"></script>
+</head>
+<body>
+    <div id="main-container">
+        <div id="question-count"></div>
+        <div id="input-container-placeholder"></div>
+        <div id="input-container">
+            <textarea style="font-size: 15px;" id="input-field" placeholder="请输入您的问题~"></textarea>
+            <button id="submit-button">小菜三千问</button>
+        </div>
+
+        <div id="markdown-container"></div>
+    </div>
+
+    <script>
+        // 等待页面加载完成后执行代码
+        document.addEventListener("DOMContentLoaded", function() {
+            // 获取Markdown文本
+            var markdownText = "我是小菜 AI 助手，你可以叫我小菜。我可以帮助你回答问题、提供建议。请随时提出问题或分享你想讨论的内容,我会尽力回答你的问题或提供信息。\n\n 你可以这样提问: \n * 生活咨询：旅游建议、美食推荐、购物指南等。 \n * 新闻和知识普及：解释新闻事件、科学知识、文化背景等。 \n * 电脑相关问题：如何设置电子邮件、如何格式化硬盘、如何下载和安装软件等。 \n * 学术问题：数学题、物理题、历史题等。 \n\n  <hr>"
+            var html = marked.marked(markdownText);
+            // 使用字符串替换方法将 class="language-java" 替换为 class="java hljs"
+            var replacedText = html.replace('class="language-java"', 'class="language-java hljs"');
+            var container = document.getElementById("markdown-container");
+            container.innerHTML = replacedText;
+        });
+        document.addEventListener("DOMContentLoaded", function() {
+            var inputContainer = document.getElementById("input-container");
+            var scrollThreshold = 150; // 滚动距离阈值，根据需要调整
+            var isFixed = false; // 标志表示是否已经固定定位
+
+            var inputContainerPlaceholder = document.getElementById("input-container-placeholder");
+
+            // 记录 #input-container 的初始高度
+            var initialInputContainerHeight = inputContainer.clientHeight;
+
+            // 监听页面滚动事件
+            window.addEventListener("scroll", function() {
+                if (window.scrollY >= scrollThreshold && !isFixed) {
+                    inputContainer.classList.add("fixed"); // 添加固定定位样式
+                    isFixed = true; // 设置标志为已固定
+                } else if (window.scrollY < scrollThreshold && isFixed) {
+                    inputContainer.classList.remove("fixed"); // 移除固定定位样式
+                    isFixed = false; // 设置标志为未固定
+                }
+                
+                if (isFixed) {
+                    // 当 input-container 固定定位时，设置占位符的高度为初始高度
+                    inputContainerPlaceholder.style.height = (initialInputContainerHeight+ 20) + "px";
+                } else {
+                    // 如果 input-container 不是固定定位，则将占位符的高度设置为0
+                    inputContainerPlaceholder.style.height = "0";
+                }
+            });
+            
+            var inputField = document.getElementById("input-field");
+            var submitButton = document.getElementById("submit-button");
+            var markdownContainer = document.getElementById("markdown-container");
+            var questionCount = 0; // 记录用户提问次数
+
+            // 监听输入框的键盘按下事件
+            inputField.addEventListener("keydown", function(event) {
+                if (event.key === "Enter" && event.ctrlKey) {
+                    event.preventDefault(); // 阻止默认的 Enter 键行为（如换行）
+                    submitButton.click(); // 模拟点击提交按钮
+                }
+            });
+
+            submitButton.addEventListener("click", function() {
+                // 按钮进入加载状态
+                submitButton.disabled = true;
+                submitButton.innerHTML = "小菜思考中, 请稍后...";
+
+                var inputValue = inputField.value;
+                var url = 'https://xiaocai.space/rest/api/v1/chat/completions';
+                var data = {
+                    content: inputValue
+                };
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                })
+                .then(function(response) {
+                    // 处理响应
+                    return response.json();
+                })
+                .then(function(data) {
+                    // 处理返回的数据
+                    console.log(data);
+                    var content = data.content;
+                    // 将用户输入作为标题插入Markdown
+                    var markdownText = "### 问：" + inputValue + "\n\n" +"*思考耗时 "+ data.thinkTime +" 秒.* \n\n " + "**答:** "+content;
+		     
+                    // 将新的Markdown内容追加到现有内容中
+                    markdownContainer.innerHTML += marked.marked(markdownText);
+                    markdownContainer.innerHTML += "<hr>"; // 添加水平分割线以区分不同提问
+    		    
+    		        console.log(markdownContainer.innerHTML);
+ 
+                    // 滚动到底部以查看最新内容
+                    // requestAnimationFrame(function() {
+                    //     markdownContainer.scrollTop = markdownContainer.scrollHeight;
+                    // });
+                    
+                    // 滚动到浏览器底部
+                    window.scrollTo(0, document.body.scrollHeight);
+
+                    // 更新提问次数
+                    questionCount++;
+                    inputField.value = ""
+
+
+                    // 按钮重置为原始状态
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = "小菜三千问";
+                    // getTodyCount();
+                })
+                .catch(function(error) {
+                    // 处理错误
+                    console.error(error);
+
+                    // 按钮重置为原始状态
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = "小菜三千问";
+                });
+            });
+
+            //getTodyCount();
+            // ...
+        });
+
+        function getTodyCount(){
+            // 获取提问次数的接口URL
+            var apiUrl = 'https://xiaocai.space/rest/api/v1/todayChatListSize';
+            fetch(apiUrl)
+                .then(function(response) {
+                    return response.json();
+                })
+                .then(function(data) {
+                    var count = data.count; // 从返回的数据中获取提问次数
+                    var questionCountElement = document.getElementById("question-count");
+                    questionCountElement.textContent = "今天已提问" + count + "次";
+                    questionCountElement.style.fontSize = "18px";
+                })
+                .catch(function(error) {
+                    console.error(error);
+                });
+        }
+
+    </script>
+</body>
+</html>

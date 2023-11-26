@@ -1,0 +1,125 @@
+pre {
+    background-color: #f5f5f5;
+    padding: 10px;
+    border-radius: 4px;
+    overflow-x: auto;
+}
+
+pre code {
+    display: block;
+    font-family: Consolas, Monaco, 'Andale Mono', 'Ubuntu Mono', monospace;
+    font-size: 14px;
+}
+
+pre code.java {
+    background-color: #f5f5f5;
+    padding: 0;
+    margin: 0;
+    display: block;
+    line-height: 1.5;
+    color: #333;
+}
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* height: 100vh; */
+    flex-direction: column; /* 添加flex-direction属性，垂直排列元素 */
+}
+
+#main-container {
+    display: flex; /* 设置为flex容器 */
+    justify-content: center; /* 水平居中 */
+    align-items: center; /* 垂直居中 */
+    flex-direction: column; /* 垂直排列子元素 */
+}
+
+#input-container {
+    margin-bottom: 20px; /* 设置底部边距 */
+    width: 100%; /* 设置宽度为100% */
+    max-width: 800px; /* 最大宽度为800px */
+    margin-top: 10px;
+    transition: transform 1.9s ease, width 1.9s ease; /* 添加过渡效果以平滑过渡 transform 和 width 属性 */
+    transform: translateY(0); /* 初始状态下不进行位移 */
+   
+    /* 添加新的 Sticky 定位属性 */
+    /* position: sticky;
+    top: 10px; */
+}
+
+#input-container-placeholder {
+    height: 0; /* 占位元素高度为0 */
+}
+
+.fixed {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0; /* 让元素铺满整个视口宽度 */
+    margin: 0 auto; /* 水平居中 */
+    z-index: 999;
+    background-color: white;
+    border-bottom: 1px solid #ccc;
+    width: 100%; /* 让宽度与 markdown-container 一样 */
+    transition: transform 1.9s ease, width 1.9s ease; /* 添加过渡效果以平滑过渡 transform 和 width 属性 */
+    transform: translateY(-100%); /* 将元素向上移出视口 */
+}
+
+#input-field {
+    height: 10vh;
+    width: 100%;
+}
+
+#markdown-container {
+    max-width: 800px;
+    width: 100%;
+    margin-bottom: 20px; /* 设置底部边距 */
+}
+
+@media (max-width: 700px) {
+    #markdown-container {
+        width: 100%;
+        margin-bottom: 20px; /* 设置底部边距 */
+    }
+    #main-container {
+        width: 100%;
+        display: flex; /* 设置为flex容器 */
+        justify-content: center; /* 水平居中 */
+        align-items: center; /* 垂直居中 */
+        flex-direction: column; /* 垂直排列子元素 */
+        overflow-x: auto; /* 允许内容超出宽度时横向滚动 */
+    }
+    #input-container {
+        margin-bottom: 20px; /* 设置底部边距 */
+        width: 100%; /* 设置宽度为100% */
+        margin-top: 10px;
+        transition: transform 1.9s ease, width 1.9s ease; /* 添加过渡效果以平滑过渡 transform 和 width 属性 */
+        transform: translateY(0); /* 初始状态下不进行位移 */
+   
+        /* 添加新的 Sticky 定位属性 */
+        /* position: sticky;
+        top: 10px; */
+    }
+    
+    .fixed {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0; /* 让元素铺满整个视口宽度 */
+        margin: 0 auto; /* 水平居中 */
+        z-index: 999;
+        background-color: white;
+        border-bottom: 1px solid #ccc;
+        width: 100%; /* 让宽度与 markdown-container 一样 */
+        transition: transform 1.9s ease, width 1.9s ease; /* 添加过渡效果以平滑过渡 transform 和 width 属性 */
+        transform: translateY(-100%); /* 将元素向上移出视口 */
+    }
+}
+
+#question-count {
+  margin-top: 10px;
+  margin-bottom: 10px;
+  width: 100%;
+}
+
