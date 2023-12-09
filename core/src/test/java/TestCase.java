@@ -56,11 +56,10 @@ public class TestCase {
 //            e.printStackTrace();
 //        }
 
-        String jsonInputString = """
-                {
-                     "model": "gpt-3.5-turbo",
-                     "messages": [{"role":"user","content":"1111"}]
-                   }""";
+        String jsonInputString = "{\n" +
+                "                     \"model\": \"gpt-3.5-turbo\",\n" +
+                "                     \"messages\": [{\"role\":\"user\",\"content\":\"1111\"}]\n" +
+                "                   }";
         // 创建OkHttpClient实例，并添加日志拦截器
         OkHttpClient client = new OkHttpClient.Builder()
                 .addInterceptor(new HttpLoggingInterceptor(new CustomLogger()).setLevel(HttpLoggingInterceptor.Level.BODY))

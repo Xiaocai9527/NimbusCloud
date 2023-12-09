@@ -84,11 +84,11 @@ class Router(private val gson: Gson) {
             // 使得这些元素成为可变参数
             methodValue.method().invoke(methodValue.instance(), *params.toTypedArray())
         } catch (e: IllegalAccessException) {
-            LogUtil.logError("router dispatch error:$e")
+            LogUtil.logError("router dispatch error:${e.message}")
             HttpResUtil.serverError(ctx)
             null
         } catch (e: InvocationTargetException) {
-            LogUtil.logError("router dispatch error:$e")
+            LogUtil.logError("router dispatch error:${e.message}")
             HttpResUtil.serverError(ctx)
             null
         }

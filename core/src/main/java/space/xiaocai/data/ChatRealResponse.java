@@ -2,10 +2,13 @@ package space.xiaocai.data;
 
 import com.google.auto.value.AutoValue;
 import com.ryanharter.auto.value.gson.GenerateTypeAdapter;
+import space.xiaocai.annotations.Async;
 
 import java.util.Collections;
 import java.util.List;
 
+@AutoValue.CopyAnnotations
+@Async
 @AutoValue
 @GenerateTypeAdapter
 public abstract class ChatRealResponse {

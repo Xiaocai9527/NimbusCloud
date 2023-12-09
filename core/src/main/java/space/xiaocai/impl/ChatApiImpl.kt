@@ -3,8 +3,11 @@ package space.xiaocai.impl
 import com.google.gson.Gson
 import io.netty.buffer.ByteBuf
 import io.netty.buffer.Unpooled
+import io.netty.channel.ChannelFuture
 import io.netty.channel.ChannelFutureListener
+import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.http.*
+import io.netty.handler.stream.ChunkedStream
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -35,7 +38,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
     private val customLogger = CustomLogger()
 
     // 创建 HttpLoggingInterceptor 实例，并设置自定义 Logger
-    private val loggingInterceptor = HttpLoggingInterceptor(customLogger).apply {
+    private val bodyLoggingInterceptor = HttpLoggingInterceptor(customLogger).apply {
         level = HttpLoggingInterceptor.Level.BODY // 设置日志级别
     }
 
@@ -43,7 +46,17 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         .connectTimeout(100, TimeUnit.SECONDS)
         .readTimeout(100, TimeUnit.SECONDS)
         .writeTimeout(100, TimeUnit.SECONDS)
-        .addInterceptor(loggingInterceptor)
+        .addInterceptor(bodyLoggingInterceptor)
+        .build()
+
+    private val headerLoggingInterceptor = HttpLoggingInterceptor(customLogger).apply {
+        level = HttpLoggingInterceptor.Level.HEADERS // 设置日志级别
+    }
+    private val proxyClient:OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(100, TimeUnit.SECONDS)
+        .readTimeout(100, TimeUnit.SECONDS)
+        .writeTimeout(100, TimeUnit.SECONDS)
+        .addInterceptor(headerLoggingInterceptor)
         .build()
 
     private val ipChatMsgRecords = HashMap<String, MutableList<ChatRequestMessage>>()
@@ -54,7 +67,64 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         return LinkedBlockingQueue(listOf(*AppConfig.getInstance().chatKey.split(",").toTypedArray()))
     }
 
+    override fun proxyChat(chatRealRequest: ChatRealRequest?): ChatRealResponse {
+        if (chatKeys.isEmpty()) {
+            writeAndFlush(
+                OutChatResponse.create(
+                    "服务器 token 耗尽, 请联系管理员更新...qq:838494268",
+                    Const.EMPTY,
+                    0,
+                    0.0
+                ), chatRealRequest!!.context()!!
+            )
+            return ChatRealResponse.EMPTY
+        }
+        val key: String
+        try {
+            LogUtil.logInfo("before take chatKeys size:${chatKeys.size}")
+            key = chatKeys.take()
+            LogUtil.logInfo("after take chatKeys size:${chatKeys.size}")
+        } catch (e: InterruptedException) {
+            LogUtil.logError("chat request IOException e:$e")
+            throw RuntimeException(e)
+        }
+        val appConfig = AppConfig.getInstance()
+        val url = appConfig.chatUrl
+
+        val proxyRequest = ChatRealRequest.newBuilder().model(chatRealRequest!!.model())
+            .messages(chatRealRequest.messages())
+            .stream(true)
+            .build();
+        val jsonBody = gson.toJson(proxyRequest)
+        val mediaType = "application/json".toMediaTypeOrNull()
+        val body = RequestBody.create(mediaType, jsonBody.toByteArray())
+        val request = Request.Builder()
+            .header(AUTHORIZATION_HEADER, "Bearer $key")
+            .header(HttpHeaderNames.CONTENT_TYPE.toString(), HttpHeaderValues.APPLICATION_JSON.toString())
+            .url(url)
+            .post(body)
+            .build()
+
+        chatRealRequest.context()?.let {
+            LogUtil.logInfo("start enqueue...")
+            val callback = ProxyChatCallback(it, key, gson, chatKeys)
+            proxyClient.newCall(request).enqueue(callback)
+        }
+        return ChatRealResponse.EMPTY
+    }
+
     override fun chat(chatRequest: ChatRequest): ChatResponse {
+        if (chatKeys.isEmpty()) {
+            writeAndFlush(
+                OutChatResponse.create(
+                    "服务器 token 耗尽, 请联系管理员更新...qq:838494268",
+                    Const.EMPTY,
+                    0,
+                    0.0
+                ), chatRequest.context()!!
+            )
+            return ChatResponse.EMPTY
+        }
         val key: String
         try {
             LogUtil.logInfo("before take chatKeys size:${chatKeys.size}")
@@ -89,7 +159,10 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         )
         messageList.add(requestMessage)
 
-        val chatRealRequest = ChatRealRequest.create("gpt-3.5-turbo", messageList)
+        val chatRealRequest = ChatRealRequest.newBuilder().model("gpt-3.5-turbo")
+            .messages(messageList)
+            .stream(false)
+            .build()
         val jsonBody = gson.toJson(chatRealRequest)
         val mediaType = "application/json".toMediaTypeOrNull()
         val body = RequestBody.create(mediaType, jsonBody.toByteArray())
@@ -99,8 +172,6 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             .url(url)
             .post(body)
             .build()
-
-        LogUtil.logInfo("OkHttp Request: ${request.headers} _ ${request.body?.contentLength()} _ ${request.body?.contentType()}")
 
         val chatCallback = ChatCallback(
             chatRequest,
@@ -114,6 +185,17 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         )
         client.newCall(request).enqueue(chatCallback)
         return ChatResponse.EMPTY
+    }
+
+    private fun writeAndFlush(chatResponse: OutChatResponse?, context: ChannelHandlerContext) {
+        val buf: ByteBuf = Unpooled.wrappedBuffer(
+            gson.toJson(chatResponse).toByteArray()
+        )
+        val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true)
+        val headers = res.headers()
+        headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
+        headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+        context.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
     }
 
     override fun updateToken(tokens: ChatToken) {
@@ -147,6 +229,16 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         }
     }
 
+    override fun addToken(token: String) {
+        val trimmedToken = token.trim()
+        if (!chatKeys.contains(trimmedToken)) {
+            chatKeys.add(trimmedToken)
+            val joinToString = chatKeys.toTypedArray().joinToString(separator = ",")
+            LogUtil.logInfo("joinToString:$joinToString")
+            AppConfig.getInstance().chatKey = joinToString
+        }
+    }
+
     override fun getChatListToday(): List<ChatResponse> {
         return dataManager.chatResponseToday
     }
@@ -157,6 +249,56 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
     override fun getChatListHistory(): List<ChatResponse> {
         return dataManager.allChatResponse
+    }
+
+
+    private class ProxyChatCallback(
+        private val context: ChannelHandlerContext,
+        private val key: String,
+        private val gson: Gson,
+        private val chatKeys: BlockingQueue<String>
+    ) : Callback {
+
+        override fun onFailure(call: Call, e: IOException) {
+            LogUtil.logError("proxyChat request IOException e:$e")
+            chatKeys.offer(key)
+            writeAndFlush(OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0))
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            chatKeys.offer(key)
+            LogUtil.logInfo("proxy res suc:${response.isSuccessful}")
+            if (!response.isSuccessful) {
+                LogUtil.logError(
+                    "proxyChat request error, response code:${response.code}, message:${response.message}"
+                )
+                chatKeys.remove(key)
+                AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
+                writeAndFlush(OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0))
+            } else {
+                val stream = response.body!!.byteStream()
+                val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+                //res.headers().set(HttpHeaderNames.CONTENT_LENGTH, stream.available())
+
+                // Write the initial response
+                context.write(res)
+                // Write the content using ChunkedStream
+                val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
+                sendFileFuture.addListener(ChannelFutureListener.CLOSE)
+            }
+        }
+
+        private fun writeAndFlush(chatResponse: OutChatResponse?) {
+            val buf: ByteBuf = Unpooled.wrappedBuffer(
+                gson.toJson(chatResponse).toByteArray()
+            )
+            val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true)
+            val headers = res.headers()
+            headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
+            headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+            context.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
+        }
+
     }
 
     private class ChatCallback(
@@ -237,7 +379,6 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             LogUtil.logInfo("onResponse offer key :${key}; and chatKeys size:${chatKeys.size}")
             try {
                 val json = response.body!!.string()
-                LogUtil.logInfo("onResponse json:$json")
                 val chatRealResponse = gson.fromJson(json, ChatRealResponse::class.java)
 
                 val endTime = System.currentTimeMillis()
@@ -258,7 +399,16 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
                 writeAndFlush(newChatResponse(chatResponse))
             } catch (e: Exception) {
-                writeAndFlush(OutChatResponse.create("服务器 token 过期, 请联系管理员更新...qq:838494268", Const.EMPTY, 0, 0.0))
+                writeAndFlush(
+                    OutChatResponse.create(
+                        "服务器 token 过期, 请联系管理员更新...qq:838494268",
+                        Const.EMPTY,
+                        0,
+                        0.0
+                    )
+                )
+                chatKeys.remove(key)
+                AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
                 LogUtil.logError("onResponse error:${e}")
             }
         }
@@ -273,6 +423,4 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         }
 
     }
-
-
 }

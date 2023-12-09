@@ -10,10 +10,12 @@ import javax.annotation.Nullable;
 @IPAddress
 @AutoValue
 @GenerateTypeAdapter
-public abstract class ChatRequest implements IpAddressOwner{
+public abstract class ChatRequest implements IpAddressOwner {
     public abstract String content();
+
     @Nullable
     public abstract String ipAddress();
+
     @Nullable
     public abstract ChannelHandlerContext context();
 
