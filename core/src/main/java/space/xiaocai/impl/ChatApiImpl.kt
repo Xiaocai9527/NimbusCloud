@@ -68,15 +68,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
     }
 
     override fun proxyChat(chatRealRequest: ChatRealRequest?): ChatRealResponse {
-        if (chatKeys.isEmpty()) {
-            writeAndFlush(
-                OutChatResponse.create(
-                    "服务器 token 耗尽, 请联系管理员更新...qq:838494268",
-                    Const.EMPTY,
-                    0,
-                    0.0
-                ), chatRealRequest!!.context()!!
-            )
+        if (handleEmptyKey(chatRealRequest!!.context()!!)) {
             return ChatRealResponse.EMPTY
         }
         val key: String
@@ -113,7 +105,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         return ChatRealResponse.EMPTY
     }
 
-    override fun chat(chatRequest: ChatRequest): ChatResponse {
+    private fun handleEmptyKey(context: ChannelHandlerContext): Boolean {
         if (chatKeys.isEmpty()) {
             writeAndFlush(
                 OutChatResponse.create(
@@ -121,8 +113,15 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                     Const.EMPTY,
                     0,
                     0.0
-                ), chatRequest.context()!!
+                ), context
             )
+            return true
+        }
+        return false;
+    }
+
+    override fun chat(chatRequest: ChatRequest): ChatResponse {
+        if (handleEmptyKey(chatRequest.context()!!)) {
             return ChatResponse.EMPTY
         }
         val key: String
