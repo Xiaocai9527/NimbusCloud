@@ -273,7 +273,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                 )
                 chatKeys.remove(key)
                 AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
-                writeAndFlush(OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0))
+                writeAndFlush(OutChatResponse.create("服务器内部错误,请稍后重试...", Const.EMPTY, 0, 0.0))
             } else {
                 val stream = response.body!!.byteStream()
                 val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
@@ -326,12 +326,13 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             if (messageList.isEmpty()) {
                 ipChatMsgRecords.remove(chatRequest.ipAddress())
             }
-            if (e is ConnectException) {
-                singleExecutors.execute {
-                    trySsh2StartServer()
-                }
-            }
-            writeAndFlush(OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0))
+//            if (e is ConnectException) {
+//                singleExecutors.execute {
+//                    trySsh2StartServer()
+//                }
+//            }
+            trySsh2StartServer()
+            writeAndFlush(OutChatResponse.create("服务器内部错误,请稍后重试...", Const.EMPTY, 0, 0.0))
         }
 
         private fun writeAndFlush(chatResponse: OutChatResponse?) {
@@ -398,9 +399,10 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
                 writeAndFlush(newChatResponse(chatResponse))
             } catch (e: Exception) {
+                trySsh2StartServer()
                 writeAndFlush(
                     OutChatResponse.create(
-                        "服务器 token 过期, 请联系管理员更新...qq:838494268",
+                        "服务器 token 过期, 请联系管理员更新...",
                         Const.EMPTY,
                         0,
                         0.0
