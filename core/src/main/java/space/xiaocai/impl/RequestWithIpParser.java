@@ -5,6 +5,8 @@ import org.jetbrains.annotations.NotNull;
 
 import com.google.gson.Gson;
 
+import space.xiaocai.data.ChatClearRequest;
+import space.xiaocai.data.ChatRealRequest;
 import space.xiaocai.data.ChatRequest;
 import space.xiaocai.data.IpAddressOwner;
 
@@ -19,11 +21,9 @@ public class RequestWithIpParser extends SimpleRequestParser<IpAddressOwner> {
 
     @Override
     public IpAddressOwner parse(String json) {
-//        if (typeValue.isAssignableFrom(ChatRequest.class)) {
-//            ChatRequest chatRequest = (ChatRequest) gson.fromJson(json, typeValue);
-//            chatRequest = ChatRequest.create(chatRequest.content(), ipAddress);
-//            return chatRequest;
-//        }
+        if (typeValue.isAssignableFrom(ChatClearRequest.class)) {
+            return ChatClearRequest.create(ipAddress);
+        }
 
         return ((IpAddressOwner) super.parse(json));
     }

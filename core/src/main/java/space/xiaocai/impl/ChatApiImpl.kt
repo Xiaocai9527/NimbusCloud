@@ -238,6 +238,12 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         }
     }
 
+    override fun clearChat(chatClearRequest: ChatClearRequest?) {
+        val ipAddress = chatClearRequest?.ipAddress()
+        LogUtil.logInfo("clear chat ipAddress:$ipAddress")
+        ipChatMsgRecords.remove(ipAddress)
+    }
+
     override fun getChatListToday(): List<ChatResponse> {
         return dataManager.chatResponseToday
     }
