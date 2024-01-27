@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>笨笨猪🐷</title>
+    <link rel="stylesheet" type="text/css" href="styles.css">
+    <script src="./marked.min.js"></script>
+    <script src="./highlight.js"></script>
+</head>
+
+<body>
+    <div id="main-container">
+        <div id="question-count"></div>
+        <div id="input-container-placeholder"></div>
+        <div id="input-container">
+            <textarea style="font-size: 15px;" id="input-field" placeholder="请输入您的问题~"></textarea>
+            <button id="submit-button">小菜三千问</button>
+        </div>
+
+        <div id="markdown-container"></div>
+    </div>
+
+    <script>
+        // 等待页面加载完成后执行代码
+        document.addEventListener("DOMContentLoaded", function () {
+            // 获取Markdown文本
+            var markdownText = "我是小菜 AI 助手，你可以叫我小菜。我可以帮助你回答问题、提供建议。请随时提出问题或分享你想讨论的内容,我会尽力回答你的问题或提供信息。\n\n 例如可以在包括但不限于以下场景帮助你: \n\n1. **回答问题：** 你可以提出关于各种主题的问题，我会尽力提供有关信息。\n\n2. **写作辅助：** 如果你需要帮助写文章、作文、邮件等，我可以提供创意、建议和文字编辑。\n\n3. **学科知识：** 我可以提供一般性的科学、历史、文学等方面的知识。\n\n4. **语言翻译：** 我可以进行基本的语言翻译，尽管可能不如专业的翻译服务准确。\n\n5. **编程帮助：** 对于编程问题，我可以提供一些建议和代码片段，帮助你理解和解决问题。\n\n6. **日常娱乐：** 如果你需要一些轻松的娱乐，我可以编写笑话、故事或者与你进行对话。 \n\n  提问的技巧可以帮助你更容易获得准确、详细的回答。以下是一些建议：\n\n1. **清晰明了的表达：** 尽量以清晰、简明的方式表达你的问题或需求。避免使用模糊或复杂的语句，这有助于小菜更好地理解你的问题。\n\n2. **具体问题：** 提出具体的问题，而不仅仅是一般性的主题。当问题具体时，小菜更容易产生有针对性的回答。\n\n3. **上下文信息：** 提供问题的上下文信息，这有助于小菜更好地理解问题并提供更有深度的回答。\n\n4. **明确需求：** 如果你有特定的需求或期望，明确地表达出来。例如，“我想了解关于XXX的基本概念”或“请给我提供有关YYY的实际例子”。\n\n5. **尝试不同表达方式：** 如果小菜的回答不符合你的期望，可以尝试用不同的方式提问或提供更多信息，以便更好地引导小菜理解你的需求。\n\n6. **反馈：** 小菜的回答是基于先前的上下文和模型训练的知识。如果小菜的回答不准确或不满足你的需求，可以向它提供反馈，这有助于更好地调整和改进回答。\n\n7. **实验和迭代：** 如果一次提问没有得到理想的回答，可以通过多次迭代尝试，逐步改进问题的表达方式，直到获得满意的回答。\n\n"
+            var html = marked.marked(markdownText);
+            // 使用字符串替换方法将 class="language-java" 替换为 class="java hljs"
+            var replacedText = html.replace('class="language-java"', 'class="language-java hljs"');
+            var container = document.getElementById("markdown-container");
+            container.innerHTML = replacedText;
+        });
+        document.addEventListener("DOMContentLoaded", function () {
+            var inputContainer = document.getElementById("input-container");
+            var scrollThreshold = 150; // 滚动距离阈值，根据需要调整
+            var isFixed = false; // 标志表示是否已经固定定位
+
+            var inputContainerPlaceholder = document.getElementById("input-container-placeholder");
+
+            // 记录 #input-container 的初始高度
+            var initialInputContainerHeight = inputContainer.clientHeight;
+
+            // 监听页面滚动事件
+            window.addEventListener("scroll", function () {
+                if (window.scrollY >= scrollThreshold && !isFixed) {
+                    inputContainer.classList.add("fixed"); // 添加固定定位样式
+                    isFixed = true; // 设置标志为已固定
+                } else if (window.scrollY < scrollThreshold && isFixed) {
+                    inputContainer.classList.remove("fixed"); // 移除固定定位样式
+                    isFixed = false; // 设置标志为未固定
+                }
+
+                if (isFixed) {
+                    // 当 input-container 固定定位时，设置占位符的高度为初始高度
+                    inputContainerPlaceholder.style.height = (initialInputContainerHeight + 20) + "px";
+                } else {
+                    // 如果 input-container 不是固定定位，则将占位符的高度设置为0
+                    inputContainerPlaceholder.style.height = "0";
+                }
+            });
+
+            var inputField = document.getElementById("input-field");
+            var submitButton = document.getElementById("submit-button");
+            var markdownContainer = document.getElementById("markdown-container");
+            var questionCount = 0; // 记录用户提问次数
+
+            // 监听输入框的键盘按下事件
+            inputField.addEventListener("keydown", function (event) {
+                if (event.key === "Enter" && event.ctrlKey) {
+                    event.preventDefault(); // 阻止默认的 Enter 键行为（如换行）
+                    submitButton.click(); // 模拟点击提交按钮
+                }
+            });
+
+            submitButton.addEventListener("click", function () {
+                var innerHtml = markdownContainer.innerHTML;
+                //console.log("innerHtml:" + innerHtml);
+                // 按钮进入加载状态
+                submitButton.disabled = true;
+                submitButton.innerHTML = "小菜思考中, 请稍后...";
+
+                var inputValue = inputField.value;
+                var url = 'https://xiaocai.space/rest/api/v2/chat/completions';
+                var data = {
+                    content: inputValue
+                };
+
+                // 定义全局变量用于保存未完成的 JSON 字符串
+                var incompleteJson = '';
+                var allJson = '';
+                var startProcessJson = false;
+                var startIndex = 0;
+                var jsonChunks = 0;
+                var processIndex = 0;
+                var resJson = '';
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                }).then(response => {
+                    handleResponse(response);
+                }).catch(function (error) {
+                    handleError(error);
+                });
+
+
+                function handleResponse(response) {
+                    var reader = response.body.getReader();
+
+                    function readAndDisplay() {
+                        return reader.read().then(({ done, value }) => {
+                            if (done) {
+                                // 处理完毕
+                                updateMd('', -1, true);
+                                return;
+                            }
+                            // 将字节数组解码为字符串
+                            var text = new TextDecoder().decode(value);
+                            //displayText(text);
+                            // 将当前 chunk 与之前未完成的 JSON 字符串拼接
+                            text = incompleteJson + text;
+
+                            // 在每个JSON块之前寻找"data: "并去除
+                            text = text.replace(/data: /g, '');
+
+                            //console.log("text:"+text);
+                            allJson = allJson + text;
+
+                            // 以换行符为分隔符，得到每个完整的 JSON 字符串
+                            jsonChunks = allJson.split(`\n`);
+                            // console.log("jsonChunks size:" + jsonChunks.length);
+
+                            // console.log("processIndex:" + processIndex + "; startIndex:" + startIndex);
+                            if (!startProcessJson || (processIndex + 1) >= startIndex) {
+                                startProcessJson = true;
+                                processJsonChunks(startIndex);
+                            }
+                            startIndex = jsonChunks.length;
+
+                            console.log("read and display.");
+                            // 继续读取下一个块并递归调用
+                            return readAndDisplay();
+                        });
+                    }
+
+                    // 开始读取和显示
+                    return readAndDisplay();
+                }
+
+                function processJsonChunks(index) {
+                    if (index < jsonChunks.length) {
+                        processIndex = index;
+                        const jsonChunk = jsonChunks[index];
+                        setTimeout(() => {
+                            if (index === jsonChunks.length - 1) {
+                                // 最后一个 JSON 字符串可能是不完整的，保存起来，等待下一个 chunk
+                                incompleteJson = jsonChunk;
+                            } else {
+                                // 解析完整的 JSON 字符串
+                                try {
+                                    //console.log("jsonChunk:" + jsonChunk);
+                                    console.log("index:" + index);
+                                    var json = JSON.parse(jsonChunk);
+                                    if (json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content) {
+                                        // 获取 content 的值并显示
+                                        var content = json.choices[0].delta.content;
+                                        resJson = resJson + content;
+                                        //刷新 md
+                                        updateMd(resJson, index, index == (jsonChunks.length - 6));
+                                        //console.log("content:" + content);
+                                    }
+                                } catch (error) {
+                                    console.error('Error parsing JSON:' + error);
+                                }
+                            }
+                            processJsonChunks(index + 1); // 递归调用，处理下一个 jsonChunk
+                        }, 20);
+                    }
+                }
+
+                function handleError(error) {
+                    // 处理错误
+                    console.error(error);
+                    // 按钮重置为原始状态
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = "小菜三千问";
+                }
+
+                function updateMd(text, index, complete) {
+                    // console.log("update index:" + index);
+                    // console.log("update complete:" + complete);
+                    if (complete) {
+                        //markdownContainer.innerHTML += "<hr>"; // 添加水平分割线以区分不同提问
+                        // 滚动到浏览器底部
+                        // window.scrollTo(0, document.body.scrollHeight);
+                        // 更新提问次数
+                        questionCount++;
+                        inputField.value = ""
+
+                        // 按钮重置为原始状态
+                        submitButton.disabled = false;
+                        submitButton.innerHTML = "小菜三千问";
+                    } else {
+                        // 滚动到浏览器底部
+                        if (index % 40 == 0) {
+                            window.scrollTo(0, document.body.scrollHeight);
+                        }
+
+                        var markdownText = "\n\n ### 问：" + inputValue + "\n\n" + "*思考耗时 " + data.thinkTime + " 秒.* \n\n " + "**答:** ";
+                        markdownText = markdownText + text;
+                        // 将新的Markdown内容追加到现有内容中
+                        var markTxt = marked.marked(markdownText);
+                        //console.log("markTxt:" + markTxt);
+                        markdownContainer.innerHTML = innerHtml + markTxt;
+                    }
+
+                };
+            });
+        });
+    </script>
+</body>
+
+</html>
