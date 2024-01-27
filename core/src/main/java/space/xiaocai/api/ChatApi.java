@@ -8,6 +8,8 @@ import space.xiaocai.annotations.RequestBody;
 import space.xiaocai.annotations.RequestMapper;
 import space.xiaocai.data.*;
 
+import javax.annotation.Nonnull;
+
 public interface ChatApi {
 
     @Async
@@ -17,6 +19,10 @@ public interface ChatApi {
     @Async
     @RequestMapper(value = "/rest/api/v1/chat/completions", method = Enums.RequestMethod.POST)
     ChatResponse chat(@RequestBody ChatRequest chatRequest);
+
+    @Async
+    @RequestMapper(value = "/rest/api/v2/chat/completions", method = Enums.RequestMethod.POST)
+    ChatResponse chatStream(@Nonnull @RequestBody ChatRequest chatRequest);
 
     @RequestMapper(value = "/rest/api/v1/admin/tokens", method = Enums.RequestMethod.POST)
     void updateToken(@RequestBody ChatToken tokens);
