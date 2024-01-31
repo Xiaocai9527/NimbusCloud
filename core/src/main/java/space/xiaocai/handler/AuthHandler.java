@@ -59,7 +59,9 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
         boolean apk = decode.endsWith(".apk");
         boolean mp3 = decode.endsWith(".mp3");
         return weddingRecord || pdf || mp4 || png || apk || mp3
-                || decode.endsWith("ai.html") || decode.endsWith("styles.css")
+                || decode.endsWith("ai.html")
+                || decode.endsWith("newAi.html")
+                || decode.endsWith("styles.css")
                 || decode.endsWith("marked.min.js")
                 || decode.endsWith("highlight.js");
     }

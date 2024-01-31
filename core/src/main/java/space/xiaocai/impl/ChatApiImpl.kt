@@ -245,6 +245,64 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         return ChatResponse.EMPTY
     }
 
+    override fun chatStreamCopy(chatRequest: ChatRequest): ChatResponse {
+        if (handleEmptyKey(chatRequest.context()!!)) {
+            return ChatResponse.EMPTY
+        }
+        val key: String
+        try {
+            LogUtil.logInfo("before take chatKeys size:${chatKeys.size}")
+            key = chatKeys.take()
+            LogUtil.logInfo("after take chatKeys size:${chatKeys.size}")
+        } catch (e: InterruptedException) {
+            LogUtil.logError("chat request IOException e:$e")
+            HttpResUtil.serverError(chatRequest.context()!!)
+            throw RuntimeException(e)
+        }
+
+        val appConfig = AppConfig.getInstance()
+        val url = appConfig.chatUrl
+        val message = chatRequest.content()
+        val requestMessage = ChatRequestMessage.create("user", message)
+        val messageList: MutableList<ChatRequestMessage>
+        if (ipChatMsgRecords.containsKey(chatRequest.ipAddress())) {
+            messageList = ipChatMsgRecords[chatRequest.ipAddress()]!!
+            if (messageList.size >= 10) {
+                messageList.removeAt(0)
+                messageList.removeAt(0)
+            }
+        } else {
+            messageList = ArrayList()
+            ipChatMsgRecords[chatRequest.ipAddress()!!] = messageList
+        }
+
+        LogUtil.logInfo(
+            "chat server ip nums:${ipChatMsgRecords.size},chat url:${
+                chatRequest.ipAddress()
+            },chat messages size:${messageList.size}"
+        )
+        messageList.add(requestMessage)
+        LogUtil.logInfo("messageList:$messageList")
+
+        val chatRealRequest = ChatRealRequest.newBuilder().model("gpt-3.5-turbo")
+            .messages(messageList)
+            .stream(true)
+            .build()
+        val jsonBody = gson.toJson(chatRealRequest)
+        val mediaType = "application/json".toMediaTypeOrNull()
+        val body = RequestBody.create(mediaType, jsonBody.toByteArray())
+        val request = Request.Builder()
+            .header(AUTHORIZATION_HEADER, "Bearer $key")
+            .header(HttpHeaderNames.CONTENT_TYPE.toString(), HttpHeaderValues.APPLICATION_JSON.toString())
+            .url(url)
+            .post(body)
+            .build()
+
+        val callback = ChatStreamCallback(chatRequest.context()!!, key, gson, chatKeys, singleExecutors, messageList)
+        proxyClient.newCall(request).enqueue(callback)
+        return ChatResponse.EMPTY
+    }
+
     private fun writeAndFlush(chatResponse: OutChatResponse?, context: ChannelHandlerContext) {
         val buf: ByteBuf = Unpooled.wrappedBuffer(
             gson.toJson(chatResponse).toByteArray()
@@ -289,6 +347,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
     override fun addToken(token: String) {
         val trimmedToken = token.trim()
+        LogUtil.logInfo("chatKeys:$chatKeys")
         if (!chatKeys.contains(trimmedToken)) {
             chatKeys.add(trimmedToken)
             val joinToString = chatKeys.toTypedArray().joinToString(separator = ",")
@@ -339,8 +398,10 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                     "proxyChat request error, response code:${response.code}, message:${response.message}"
                 )
                 ChatUtil.handleWhenError(singleExecutors, gson, context)
-                // chatKeys.remove(key)
-                // AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
+                if (response.code == 403) {
+                    chatKeys.remove(key)
+                    AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
+                }
             } else {
                 val responseBody = response.body
                 if (responseBody != null) {
@@ -348,7 +409,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                     val stream = ByteArrayInputStream(byteArray)
                     val json = String(byteArray, Charset.forName("UTF-8"))
                     //LogUtil.logInfo("json:$json")
-                    var replacedInput = json.trimIndent().replace("data: ", "")
+                    val replacedInput = json.trimIndent().replace("data: ", "")
                     // Split by newline
                     val jsonStrings = replacedInput.split("\n").filter { it.isNotBlank() }
                     var contentValue = ""
@@ -432,8 +493,8 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                 chatRequest.context()?.let { ChatUtil.writeAndFlush(newChatResponse(chatResponse), gson, it) }
             } catch (e: Exception) {
                 chatRequest.context()?.let { ChatUtil.handleWhenError(singleExecutors, gson, it) }
-                //chatKeys.remove(key)
-                //AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
+                chatKeys.remove(key)
+                AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
                 LogUtil.logError("onResponse error:${e}")
             }
         }

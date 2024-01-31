@@ -24,6 +24,10 @@ public interface ChatApi {
     @RequestMapper(value = "/rest/api/v2/chat/completions", method = Enums.RequestMethod.POST)
     ChatResponse chatStream(@Nonnull @RequestBody ChatRequest chatRequest);
 
+    @Async
+    @RequestMapper(value = "/rest/api/v3/chat/completions", method = Enums.RequestMethod.POST)
+    ChatResponse chatStreamCopy(@Nonnull @RequestBody ChatRequest chatRequest);
+
     @RequestMapper(value = "/rest/api/v1/admin/tokens", method = Enums.RequestMethod.POST)
     void updateToken(@RequestBody ChatToken tokens);
 
