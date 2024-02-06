@@ -37,6 +37,9 @@ public interface ChatApi {
     @RequestMapper(value = "/rest/api/v1/clearChats", method = Enums.RequestMethod.POST)
     void clearChat(@RequestBody ChatClearRequest chatClearRequest);
 
+    @RequestMapper(value = "/rest/api/v1/addMessage",method = Enums.RequestMethod.POST)
+    void addMessage(@RequestBody @Nonnull ChatMessage chatMessage);
+
     @RequestMapper(value = "/rest/api/v1/todayChatList")
     List<ChatResponse> getChatListToday();
 

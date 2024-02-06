@@ -63,7 +63,8 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
                 || decode.endsWith("newAi.html")
                 || decode.endsWith("styles.css")
                 || decode.endsWith("marked.min.js")
-                || decode.endsWith("highlight.js");
+                || decode.endsWith("highlight.js")
+                || decode.contains("/ai/");
     }
 
     private boolean isAuthEmpty(FullHttpRequest request) {

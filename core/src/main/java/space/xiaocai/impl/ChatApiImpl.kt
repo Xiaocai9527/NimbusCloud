@@ -224,7 +224,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             },chat messages size:${messageList.size}"
         )
         messageList.add(requestMessage)
-        LogUtil.logInfo("messageList:$messageList")
+        //LogUtil.logInfo("messageList:$messageList")
 
         val chatRealRequest = ChatRealRequest.newBuilder().model("gpt-3.5-turbo")
             .messages(messageList)
@@ -358,8 +358,20 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
     override fun clearChat(chatClearRequest: ChatClearRequest?) {
         val ipAddress = chatClearRequest?.ipAddress()
-        LogUtil.logInfo("clear chat ipAddress:$ipAddress")
-        ipChatMsgRecords.remove(ipAddress)
+        LogUtil.logInfo("clear chat ipAddress:$ipAddress;res:${ipChatMsgRecords.remove(ipAddress)}")
+    }
+
+    override fun addMessage(chatMessage: ChatMessage) {
+        LogUtil.logInfo("addMessage ip:%s,message:%s", chatMessage.ipAddress(), chatMessage.message())
+        val messageList: MutableList<ChatRequestMessage>
+        if (ipChatMsgRecords.containsKey(chatMessage.ipAddress())) {
+            messageList = ipChatMsgRecords[chatMessage.ipAddress()]!!
+            messageList.add(ChatRequestMessage.create("assistant", chatMessage.message()))
+        } else {
+            messageList = ArrayList()
+            ipChatMsgRecords[chatMessage.ipAddress()!!] = messageList
+        }
+        LogUtil.logInfo("messageList size:%d", messageList.size)
     }
 
     override fun getChatListToday(): List<ChatResponse> {
@@ -387,7 +399,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         override fun onFailure(call: Call, e: IOException) {
             LogUtil.logError("proxyChat request IOException e:$e")
             chatKeys.offer(key)
-            ChatUtil.handleWhenError(singleExecutors, gson, context)
+            ChatUtil.handleInnerError(singleExecutors, gson, context)
         }
 
         override fun onResponse(call: Call, response: Response) {
@@ -403,36 +415,57 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                     AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
                 }
             } else {
-                val responseBody = response.body
-                if (responseBody != null) {
-                    val byteArray = responseBody.bytes()
-                    val stream = ByteArrayInputStream(byteArray)
-                    val json = String(byteArray, Charset.forName("UTF-8"))
-                    //LogUtil.logInfo("json:$json")
-                    val replacedInput = json.trimIndent().replace("data: ", "")
-                    // Split by newline
-                    val jsonStrings = replacedInput.split("\n").filter { it.isNotBlank() }
-                    var contentValue = ""
+                val stream = response.body!!.byteStream()
+                val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+                //res.headers().set(HttpHeaderNames.CONTENT_LENGTH, stream.available())
 
-                    for (jsonString in jsonStrings) {
-//                        LogUtil.logInfo("jsonString:$jsonString")
-                        try {
-                            val chatRealResponse = gson.fromJson(jsonString, ChatRealStreamResponse::class.java)
-                            val delta = chatRealResponse.choices().firstOrNull()?.delta()?.content()
-                            contentValue += delta ?: ""
-                        } catch (e: java.lang.Exception) {
-                            LogUtil.logError("gson error:${e.message}")
-                        }
-                    }
-                    LogUtil.logInfo("contentValue:$contentValue")
-                    messageList.add(ChatRequestMessage.create("assistant", contentValue))
-                    val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
-                    context.write(res)
-
-                    // Write the content using ChunkedStream
-                    val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
-                    sendFileFuture.addListener(ChannelFutureListener.CLOSE)
-                }
+                // Write the initial response
+                context.write(res)
+                // Write the content using ChunkedStream
+                val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
+                sendFileFuture.addListener(ChannelFutureListener.CLOSE)
+//                if (messageList.isEmpty()) {
+//                    val stream = response.body!!.byteStream()
+//                    val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+//                    //res.headers().set(HttpHeaderNames.CONTENT_LENGTH, stream.available())
+//
+//                    // Write the initial response
+//                    context.write(res)
+//                    // Write the content using ChunkedStream
+//                    val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
+//                    sendFileFuture.addListener(ChannelFutureListener.CLOSE)
+//                } else {
+//                    val responseBody = response.body
+//                    if (responseBody != null) {
+//                        val byteArray = responseBody.bytes()
+//                        val stream = ByteArrayInputStream(byteArray)
+//                        val json = String(byteArray, Charset.forName("UTF-8"))
+//                        //LogUtil.logInfo("json:$json")
+//                        val replacedInput = json.trimIndent().replace("data: ", "")
+//                        // Split by newline
+//                        val jsonStrings = replacedInput.split("\n").filter { it.isNotBlank() }
+//                        var contentValue = ""
+//
+//                        for (jsonString in jsonStrings) {
+////                        LogUtil.logInfo("jsonString:$jsonString")
+//                            try {
+//                                val chatRealResponse = gson.fromJson(jsonString, ChatRealStreamResponse::class.java)
+//                                val delta = chatRealResponse.choices().firstOrNull()?.delta()?.content()
+//                                contentValue += delta ?: ""
+//                            } catch (e: java.lang.Exception) {
+//                                LogUtil.logError("gson error:${e.message}")
+//                            }
+//                        }
+//                        LogUtil.logInfo("contentValue:$contentValue")
+//                        messageList.add(ChatRequestMessage.create("assistant", contentValue))
+//                        val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+//                        context.write(res)
+//
+//                        // Write the content using ChunkedStream
+//                        val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
+//                        sendFileFuture.addListener(ChannelFutureListener.CLOSE)
+//                    }
+//                }
             }
         }
     }

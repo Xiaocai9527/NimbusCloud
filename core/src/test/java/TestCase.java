@@ -22,7 +22,7 @@ public class TestCase {
 //
 //        // 创建 URL 对象
 //        try {
-//            URL url = new URL("http://142.171.83.97:7999/v1/chat/completions");
+//            URL url = new URL("http://74.48.14.216:7999/v1/chat/completions");
 //            HttpURLConnection con = (HttpURLConnection) url.openConnection();
 //            con.setRequestMethod("POST");
 //
@@ -69,9 +69,9 @@ public class TestCase {
 
         // 创建请求
         Request request = new Request.Builder()
-                .url("http://142.171.83.97:7999/v1/chat/completions")
+                .url("http://74.48.14.216:7999/v1/chat/completions")
                 .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Ik1UaEVOVUpHTkVNMVFURTRNMEZCTWpkQ05UZzVNRFUxUlRVd1FVSkRNRU13UmtGRVFrRXpSZyJ9.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL3Byb2ZpbGUiOnsiZW1haWwiOiJ4aWFvY2FpOTUyN0BvdXRsb29rLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlfSwiaHR0cHM6Ly9hcGkub3BlbmFpLmNvbS9hdXRoIjp7InBvaWQiOiJvcmctd1ZkY2xzZTNOOWlJak4xS0N4OVlMeHV4IiwidXNlcl9pZCI6InVzZXItM1FjM3pWcktOM05jelFZTFpNZ25ISW94In0sImlzcyI6Imh0dHBzOi8vYXV0aDAub3BlbmFpLmNvbS8iLCJzdWIiOiJ3aW5kb3dzbGl2ZXw4MGFjYTEyMTI5MWFlN2QzIiwiYXVkIjpbImh0dHBzOi8vYXBpLm9wZW5haS5jb20vdjEiLCJodHRwczovL29wZW5haS5vcGVuYWkuYXV0aDBhcHAuY29tL3VzZXJpbmZvIl0sImlhdCI6MTcwMDYxNjg5OSwiZXhwIjoxNzAxNDgwODk5LCJhenAiOiJUZEpJY2JlMTZXb1RIdE45NW55eXdoNUU0eU9vNkl0RyIsInNjb3BlIjoib3BlbmlkIGVtYWlsIHByb2ZpbGUgbW9kZWwucmVhZCBtb2RlbC5yZXF1ZXN0IG9yZ2FuaXphdGlvbi5yZWFkIG9yZ2FuaXphdGlvbi53cml0ZSBvZmZsaW5lX2FjY2VzcyJ9.Xrz12Ukb8ih5xQQiAOEt3SkAkyd0-zKTOz0XJoA3Novn8pMUsBrOM6dmEjO5er4RteNgxmNjPHzntLpmLQhWGrdeeNQqWGK2leRDvfp_gssk0IdUqClc1w0X4fALGHvDkL9rvimaZ6IHEOJz8G7dlEg0kXcFZBBcfbUvlBUlooh9WnJZgE525u8Q4OuOOeO0Ovx-2NbXbYVgRFvcaTHlV_B-tsHMtLF6wWglhblFonWu5ewpsjTAC4M1bpg-R2cHGPCtknCbNQtTszNmR0ngKZ9r6YYynSaNzrUl13yuBuomSB27BatDte5RQkwSl6QDLQLPD5qm9XHA_4IwYotZYA")
+                .header("Authorization", "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Ik1UaEVOVUpHTkVNMVFURTRNMEZCTWpkQ05UZzVNRFUxUlRVd1FVSkRNRU13UmtGRVFrRXpSZyJ9.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL3Byb2ZpbGUiOnsiZW1haWwiOiJ4aWFva3VuMTk5MzExMjZAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWV9LCJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsicG9pZCI6Im9yZy02NFhjTDBUMkhXdzJicHZzWFdxQjlHYnoiLCJ1c2VyX2lkIjoidXNlci1sZnpRMWpSdUtpOVV4c2FUdEJZeG5EV2UifSwiaXNzIjoiaHR0cHM6Ly9hdXRoMC5vcGVuYWkuY29tLyIsInN1YiI6Imdvb2dsZS1vYXV0aDJ8MTA3NDM1NTQ4OTY0MTk4MzM4Mjc4IiwiYXVkIjpbImh0dHBzOi8vYXBpLm9wZW5haS5jb20vdjEiLCJodHRwczovL29wZW5haS5vcGVuYWkuYXV0aDBhcHAuY29tL3VzZXJpbmZvIl0sImlhdCI6MTcwNjUyNjUzMSwiZXhwIjoxNzA3MzkwNTMxLCJhenAiOiJUZEpJY2JlMTZXb1RIdE45NW55eXdoNUU0eU9vNkl0RyIsInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwgbW9kZWwucmVhZCBtb2RlbC5yZXF1ZXN0IG9yZ2FuaXphdGlvbi5yZWFkIG9yZ2FuaXphdGlvbi53cml0ZSBvZmZsaW5lX2FjY2VzcyJ9.vVda4RR_ja6iBVwrc32iLF9fMYD89wcPE5GNhKA6Jsy7twL6EQRDRKwuSTK0PXrJlk9slAhxuop7adpoAue0diOscMIAqkX60XGW14G03k4JT1doJiIecjSlXm7194KIut23mqGygeypzVJIQUOs15FD1QhlL7LiemBJlC5IJGT-e_2NtV31hQbU6Tp84dZERRimTwj9eGzXL6XGHwePPdYxvtmO5Lc3cHoDVfTUAxAkhJY_3z0MAxop2FESJBaFKIAELQDl_CRiQDLU5z78-QeYP00CfJ8zJG2wIu10twPKrJwXM0simn9_O8TiyybZo0mV5tkcXzPrnStNfuEVnw")
                 .post(body)
                 .build();
 

@@ -24,6 +24,22 @@ object ChatUtil {
         )
     }
 
+    fun handleInnerError(singleExecutors: ExecutorService, gson: Gson, context: ChannelHandlerContext){
+        singleExecutors.execute {
+            trySsh2StartServer()
+        }
+        Thread.sleep(2000)
+        var response = OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0)
+        val buf: ByteBuf = Unpooled.wrappedBuffer(
+            gson.toJson(response).toByteArray()
+        )
+        val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR,
+            buf, true)
+        val headers = res.headers()
+        headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
+        headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+        context.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
+    }
 
     fun trySsh2StartServer() {
         try {
