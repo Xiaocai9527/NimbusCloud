@@ -1,6 +1,8 @@
 package tcp;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.*;
+import io.netty.util.CharsetUtil;
 import org.jetbrains.annotations.NotNull;
 import space.xiaocai.util.LogUtil;
 
@@ -33,7 +35,8 @@ public class TcpProxyBackendHandler extends ChannelInboundHandlerAdapter {
         // 此时这里的数据是你真正想要得到的数据, 那么你需要把这个数据回传给最早的通道, 也就是 mInboundChannel
         // mInboundChannel 是一个 server 的channel , 调用 writeAndFlush 会直接把数据写入通道返回给最早的 client
         // 这个 client 可以简单认为是一个浏览器或者终端等, 此时会接受到真正的数据, 比如 8080 端口的数据, 并且刷新页面
-        LogUtil.logInfo("TcpProxyBackendHandler channel read Server responded with message:%s", msg);
+        LogUtil.logInfo("TcpProxyBackendHandler channel read Server responded with message:%s", msg2Str(msg));
+        //LogUtil.logInfo("msg is 401:%b", isUnauthorizedResponse(msg));
         if (mInboundChannel != null) {
             LogUtil.logInfo("写回给 6060 端口连接");
             mInboundChannel.writeAndFlush(msg).addListener(new ChannelFutureListener() {
@@ -50,6 +53,25 @@ public class TcpProxyBackendHandler extends ChannelInboundHandlerAdapter {
                 }
             });
         }
+    }
+
+    public static boolean isUnauthorizedResponse(Object msg) {
+        if (msg instanceof ByteBuf) {
+            ByteBuf buf = (ByteBuf) msg;
+            String response = buf.toString(CharsetUtil.UTF_8); // 将ByteBuf转换为字符串
+            //LogUtil.logInfo("response:%s", response);
+            // 根据服务器的响应格式，这里需要对照实际情况进行调整
+            return response.contains("401");
+        }
+        return false;
+    }
+
+    public static String msg2Str(Object msg) {
+        if (msg instanceof ByteBuf) {
+            ByteBuf buf = (ByteBuf) msg;
+            return buf.toString(CharsetUtil.UTF_8);
+        }
+        return "";
     }
 
     @Override

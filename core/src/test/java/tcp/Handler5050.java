@@ -22,14 +22,19 @@ public class Handler5050 extends ChannelInboundHandlerAdapter {
 
     @Override
     public void channelRead(@NotNull ChannelHandlerContext ctx, @NotNull Object msg) throws Exception {
-        LogUtil.logInfo("5050 channel read msg:%s", msg);
+        //LogUtil.logInfo("5050 channel read msg:%s", msg);
+        LogUtil.logInfo("5050 channel read msg string:%s", TcpProxyBackendHandler.msg2Str(msg));
+        LogUtil.logInfo("5050 write msg to 4993...");
         handler4993.writeAndFlush(msg);
     }
 
 
     public void writeAndFlush(Object msg) {
         if (channel != null && channel.isActive()) {
-            channel.writeAndFlush(msg).addListener(new ChannelFutureListener() {
+            LogUtil.logInfo("server 5050 write msg to 浏览器:%s", TcpProxyBackendHandler.msg2Str(msg));
+            boolean unauthorizedResponse = TcpProxyBackendHandler.isUnauthorizedResponse(msg);
+            LogUtil.logInfo("unauthorizedResponse:%b", unauthorizedResponse);
+            ChannelFuture channelFuture = channel.writeAndFlush(msg).addListener(new ChannelFutureListener() {
                 @Override
                 public void operationComplete(@NotNull ChannelFuture channelFuture) throws Exception {
                     if (channelFuture.isSuccess()) {
@@ -40,6 +45,9 @@ public class Handler5050 extends ChannelInboundHandlerAdapter {
                     }
                 }
             });
+            if (unauthorizedResponse) {
+                channelFuture.addListener(ChannelFutureListener.CLOSE);
+            }
         }
     }
 }

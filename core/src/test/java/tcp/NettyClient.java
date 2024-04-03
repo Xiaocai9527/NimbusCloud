@@ -97,18 +97,22 @@ public class NettyClient {
         @Override
         public void channelRead(@NotNull ChannelHandlerContext ctx, @NotNull Object msg) {
             // Handle the received message
-            System.out.println("Server responded with message: " + msg);
+            System.out.println("client 4993 receive server 4993 responded with message: " + TcpProxyBackendHandler.msg2Str(msg));
+            boolean unauthorizedResponse = TcpProxyBackendHandler.isUnauthorizedResponse(msg);
             if (mOutboundChannel != null && mOutboundChannel.isActive()) {
-                mOutboundChannel.writeAndFlush(msg).addListener((ChannelFutureListener) future -> {
+                ChannelFuture channelFuture = mOutboundChannel.writeAndFlush(msg).addListener((ChannelFutureListener) future -> {
                     if (future.isSuccess()) {
-                        LogUtil.logInfo("netty client channel read write success");
+                        LogUtil.logInfo("client 4993 write msg to 8080 success");
                         // 写入数据成功时，继续读取数据
-                         ctx.channel().read();
+                        ctx.channel().read();
                     } else {
                         LogUtil.logInfo("netty client channel close");
                         future.channel().close();
                     }
                 });
+//                if (unauthorizedResponse) {
+//                    channelFuture.addListener(ChannelFutureListener.CLOSE);
+//                }
             }
         }
 

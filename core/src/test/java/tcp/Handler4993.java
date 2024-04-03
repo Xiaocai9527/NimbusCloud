@@ -21,6 +21,7 @@ public class Handler4993 extends ChannelInboundHandlerAdapter {
 
     @Override
     public void channelRead(@NotNull ChannelHandlerContext ctx, @NotNull Object msg) throws Exception {
+        LogUtil.logInfo("server 4993 receive msg from client 4993:%s", TcpProxyBackendHandler.msg2Str(msg));
         if (handler5050 != null) {
             handler5050.writeAndFlush(msg);
         }
@@ -28,7 +29,8 @@ public class Handler4993 extends ChannelInboundHandlerAdapter {
 
     public void writeAndFlush(Object msg) {
         if (channel != null && channel.isActive()) {
-            channel.writeAndFlush(msg).addListener(new ChannelFutureListener() {
+            LogUtil.logInfo("server 4993 write msg to client 4993 :%s", TcpProxyBackendHandler.msg2Str(msg));
+            ChannelFuture channelFuture = channel.writeAndFlush(msg).addListener(new ChannelFutureListener() {
                 @Override
                 public void operationComplete(@NotNull ChannelFuture channelFuture) throws Exception {
                     if (channelFuture.isSuccess()) {
@@ -39,6 +41,10 @@ public class Handler4993 extends ChannelInboundHandlerAdapter {
                     }
                 }
             });
+            if (TcpProxyBackendHandler.isUnauthorizedResponse(msg)) {
+                channelFuture.addListener(ChannelFutureListener.CLOSE);
+            }
+            //channelFuture.addListener(ChannelFutureListener.CLOSE);
         }
     }
 
