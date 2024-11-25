@@ -30,6 +30,7 @@ public class ApiHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest msg) throws Exception {
         boolean filter = router.filter(msg);
+        LogUtil.logInfo("context:%s", ctx);
         LogUtil.logInfo("ApiHandler request uri:%s; filter:%b,header:%s", msg.uri(), filter, msg.headers());
         if (msg.uri().contains("preventCache=")) {
             return;

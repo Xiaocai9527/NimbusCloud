@@ -16,6 +16,7 @@ import io.netty.handler.codec.http.HttpMethod
 import io.netty.util.CharsetUtil
 import org.apache.commons.math3.util.Pair
 import java.lang.reflect.InvocationTargetException
+import java.net.URI
 
 class Router(private val gson: Gson) {
 
@@ -48,6 +49,8 @@ class Router(private val gson: Gson) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_PATH, parameter.type))
                     } else if (parameter.isAnnotationPresent(RequestQuery::class.java)) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_QUERY, parameter.type))
+                    } else if (parameter.isAnnotationPresent(RequestContext::class.java)) {
+                        paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_CONTEXT, parameter.type))
                     }
                     LogUtil.logInfo("annotation method:${annotation.method}")
                 }
@@ -65,7 +68,7 @@ class Router(private val gson: Gson) {
 
     fun filter(request: FullHttpRequest): Boolean {
         val uri = request.uri()
-        val methodValueMap = methodMap[getKey(request.method().name(), uri)]
+        val methodValueMap = methodMap[getKey(request.method().name(), URI(uri).path)]
         return methodValueMap == null || !methodValueMap.containsKey(parseHttpMethod(request.method()))
     }
 
@@ -75,11 +78,12 @@ class Router(private val gson: Gson) {
 
     fun dispatch(request: FullHttpRequest, ctx: ChannelHandlerContext): Any? {
         val uri = request.uri()
-        val methodValueMap = methodMap[getKey(request.method().name(), uri)]
+        val methodValueMap = methodMap[getKey(request.method().name(), URI(uri).path)]
         val methodValue = methodValueMap?.get(parseHttpMethod(request.method())) ?: return null
 
         return try {
             val params = parseParams(methodValue, request, ctx)
+            LogUtil.logInfo("params:%s", params)
             // * 表示展开数组操作符,*params.toTypedArray() 将 params 中的元素一个个传递给 invoke 方法，
             // 使得这些元素成为可变参数
             methodValue.method().invoke(methodValue.instance(), *params.toTypedArray())
@@ -127,10 +131,26 @@ class Router(private val gson: Gson) {
 
                 Enums.RequestParams.REQUEST_PATH -> {
                     // 解析 path 参数
+                    val uri = request.uri()
+                    LogUtil.logInfo("request path uri:%s", uri)
                 }
 
                 Enums.RequestParams.REQUEST_QUERY -> {
+                    val uri = URI(request.uri())
+                    LogUtil.logInfo("request query uri:%s", uri)
+                    val queryParams = uri.query // "prompt=%E5%A5%BD%E7%9A%84%E6%88%91%E7%9F%A5%E9%81%93%E4%BA%86"
+                    LogUtil.logInfo("queryParams:%s", queryParams)
 
+                    val paramsMap = queryParams.split("&").associate {
+                        val (key, value) = it.split("=")
+                        key to java.net.URLDecoder.decode(value, "UTF-8")
+                    }
+                    paramsMap.values.forEach { value->
+                        params.add(value)
+                    }
+                }
+                Enums.RequestParams.REQUEST_CONTEXT ->{
+                    params.add(ctx)
                 }
             }
         }

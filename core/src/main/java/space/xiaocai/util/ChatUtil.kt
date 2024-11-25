@@ -13,7 +13,7 @@ import java.util.concurrent.ExecutorService
 
 object ChatUtil {
 
-    fun handleWhenError(singleExecutors: ExecutorService, gson: Gson, context: ChannelHandlerContext) {
+    fun handleWhenError(singleExecutors: ExecutorService, gson: Gson, context: ChannelHandlerContext?) {
         singleExecutors.execute {
             trySsh2StartServer()
         }
@@ -24,7 +24,7 @@ object ChatUtil {
         )
     }
 
-    fun handleInnerError(singleExecutors: ExecutorService, gson: Gson, context: ChannelHandlerContext){
+    fun handleInnerError(singleExecutors: ExecutorService, gson: Gson, context: ChannelHandlerContext?){
         singleExecutors.execute {
             trySsh2StartServer()
         }
@@ -38,7 +38,7 @@ object ChatUtil {
         val headers = res.headers()
         headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
         headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
-        context.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
+        context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
     }
 
     fun trySsh2StartServer() {
@@ -67,7 +67,7 @@ object ChatUtil {
         }
     }
 
-    fun writeAndFlush(chatResponse: OutChatResponse, gson: Gson, context: ChannelHandlerContext) {
+    fun writeAndFlush(chatResponse: OutChatResponse, gson: Gson, context: ChannelHandlerContext?) {
         val buf: ByteBuf = Unpooled.wrappedBuffer(
             gson.toJson(chatResponse).toByteArray()
         )
@@ -75,6 +75,6 @@ object ChatUtil {
         val headers = res.headers()
         headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
         headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
-        context.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
+        context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
     }
 }

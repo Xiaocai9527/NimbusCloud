@@ -3,9 +3,8 @@ package space.xiaocai.api;
 import java.io.InputStream;
 import java.util.List;
 
-import space.xiaocai.annotations.Async;
-import space.xiaocai.annotations.RequestBody;
-import space.xiaocai.annotations.RequestMapper;
+import io.netty.channel.ChannelHandlerContext;
+import space.xiaocai.annotations.*;
 import space.xiaocai.data.*;
 
 import javax.annotation.Nonnull;
@@ -27,6 +26,14 @@ public interface ChatApi {
     @Async
     @RequestMapper(value = "/rest/api/v3/chat/completions", method = Enums.RequestMethod.POST)
     ChatResponse chatStreamCopy(@Nonnull @RequestBody ChatRequest chatRequest);
+
+    @Async
+    @RequestMapper(value = "/rest/api/v4/chat/completions", method = Enums.RequestMethod.GET)
+    ChatResponse chatStreamDiscord(@Nonnull @RequestQuery String prompt, @Nonnull @RequestContext ChannelHandlerContext context);
+
+    @Async
+    @RequestMapper(value = "/rest/api/v5/chat/completions", method = Enums.RequestMethod.POST)
+    ChatResponse cozeStream(@Nonnull @RequestBody ChatRequest chatRequest);
 
     @RequestMapper(value = "/rest/api/v1/admin/tokens", method = Enums.RequestMethod.POST)
     void updateToken(@RequestBody ChatToken tokens);

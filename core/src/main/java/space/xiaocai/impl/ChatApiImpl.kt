@@ -9,6 +9,7 @@ import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.http.*
 import io.netty.handler.stream.ChunkedStream
 import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.logging.HttpLoggingInterceptor
@@ -51,12 +52,12 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         .build()
 
     private val headerLoggingInterceptor = HttpLoggingInterceptor(customLogger).apply {
-        level = HttpLoggingInterceptor.Level.HEADERS // 设置日志级别
+        level = HttpLoggingInterceptor.Level.NONE // 设置日志级别
     }
     private val proxyClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(100, TimeUnit.SECONDS)
-        .readTimeout(100, TimeUnit.SECONDS)
-        .writeTimeout(100, TimeUnit.SECONDS)
+        .connectTimeout(1000, TimeUnit.SECONDS)
+        .readTimeout(1000, TimeUnit.SECONDS)
+        .writeTimeout(1000, TimeUnit.SECONDS)
         .addInterceptor(headerLoggingInterceptor)
         .build()
 
@@ -303,6 +304,81 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         return ChatResponse.EMPTY
     }
 
+    override fun chatStreamDiscord(promt: String, context: ChannelHandlerContext): ChatResponse {
+        LogUtil.logInfo("chat discord promt:%s", promt)
+        val callback = DiscordChatStreamCallback(context, gson)
+        val request = Request.Builder()
+            .url("http://127.0.0.1:9000/api/ChatStream?name=0abea51770e5dd7d&prompt=${promt}")
+            .build()
+        proxyClient.newCall(request).enqueue(callback)
+        return ChatResponse.EMPTY
+    }
+
+    override fun cozeStream(chatRequest: ChatRequest): ChatResponse {
+        LogUtil.logInfo("cozeStream chatRequest:$chatRequest")
+        val context = chatRequest.context()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.BASIC
+            })
+            .build()
+
+        // 构建数据
+        val message = Message(
+            role = "user",
+            content = chatRequest.content(),
+            contentType = "text"
+        )
+        val requestData = RequestData(
+            botId = "7378924231100481537",
+            userId = "123456789",
+            stream = true,
+            autoSaveHistory = true,
+            additionalMessages = listOf(message)
+        )
+
+        // 将数据类转换为 JSON
+        val json = Gson().toJson(requestData)
+
+        val requestBody = RequestBody.create("application/json; charset=utf-8".toMediaType(), json)
+
+        val request = Request.Builder()
+            .url("https://api.coze.com/v3/chat")
+            .post(requestBody)
+            .addHeader("Authorization", "Bearer pat_YdL0AJgLWEcEeDLTnn646T9r7Oqs26icox2tBfggnpGgwkCfnLwzB8BqQocz7GJW")
+            .addHeader("Content-Type", "application/json")
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                LogUtil.logError("proxyChat request IOException e:$e")
+                ChatUtil.handleInnerError(singleExecutors, gson, context)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                LogUtil.logInfo("proxy res suc:${response.isSuccessful}")
+                if (!response.isSuccessful) {
+                    LogUtil.logError(
+                        "proxyChat request error, response code:${response.code}, message:${response.message}"
+                    )
+                    ChatUtil.handleWhenError(singleExecutors, gson, context)
+                    if (response.code == 403) {
+                        AppConfig.getInstance().chatKey = chatKeys.joinToString { "," }
+                    }
+                } else {
+                    val stream = response.body!!.byteStream()
+                    val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+                    // Write the initial response
+                    context?.write(res)
+                    // Write the content using ChunkedStream
+                    val sendFileFuture: ChannelFuture? = context?.writeAndFlush(ChunkedStream(stream))
+                    sendFileFuture?.addListener(ChannelFutureListener.CLOSE)
+                }
+            }
+        })
+        return ChatResponse.EMPTY
+    }
+
     private fun writeAndFlush(chatResponse: OutChatResponse?, context: ChannelHandlerContext) {
         val buf: ByteBuf = Unpooled.wrappedBuffer(
             gson.toJson(chatResponse).toByteArray()
@@ -424,48 +500,6 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
                 // Write the content using ChunkedStream
                 val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
                 sendFileFuture.addListener(ChannelFutureListener.CLOSE)
-//                if (messageList.isEmpty()) {
-//                    val stream = response.body!!.byteStream()
-//                    val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
-//                    //res.headers().set(HttpHeaderNames.CONTENT_LENGTH, stream.available())
-//
-//                    // Write the initial response
-//                    context.write(res)
-//                    // Write the content using ChunkedStream
-//                    val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
-//                    sendFileFuture.addListener(ChannelFutureListener.CLOSE)
-//                } else {
-//                    val responseBody = response.body
-//                    if (responseBody != null) {
-//                        val byteArray = responseBody.bytes()
-//                        val stream = ByteArrayInputStream(byteArray)
-//                        val json = String(byteArray, Charset.forName("UTF-8"))
-//                        //LogUtil.logInfo("json:$json")
-//                        val replacedInput = json.trimIndent().replace("data: ", "")
-//                        // Split by newline
-//                        val jsonStrings = replacedInput.split("\n").filter { it.isNotBlank() }
-//                        var contentValue = ""
-//
-//                        for (jsonString in jsonStrings) {
-////                        LogUtil.logInfo("jsonString:$jsonString")
-//                            try {
-//                                val chatRealResponse = gson.fromJson(jsonString, ChatRealStreamResponse::class.java)
-//                                val delta = chatRealResponse.choices().firstOrNull()?.delta()?.content()
-//                                contentValue += delta ?: ""
-//                            } catch (e: java.lang.Exception) {
-//                                LogUtil.logError("gson error:${e.message}")
-//                            }
-//                        }
-//                        LogUtil.logInfo("contentValue:$contentValue")
-//                        messageList.add(ChatRequestMessage.create("assistant", contentValue))
-//                        val res: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
-//                        context.write(res)
-//
-//                        // Write the content using ChunkedStream
-//                        val sendFileFuture: ChannelFuture = context.writeAndFlush(ChunkedStream(stream))
-//                        sendFileFuture.addListener(ChannelFutureListener.CLOSE)
-//                    }
-//                }
             }
         }
     }

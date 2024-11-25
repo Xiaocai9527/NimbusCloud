@@ -5,7 +5,6 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.*;
 import org.jetbrains.annotations.NotNull;
-import space.xiaocai.util.LogUtil;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -58,13 +57,15 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
         boolean png = decode.endsWith(".png");
         boolean apk = decode.endsWith(".apk");
         boolean mp3 = decode.endsWith(".mp3");
-        return weddingRecord || pdf || mp4 || png || apk || mp3
+        boolean mp3Url = decode.contains("musics");
+        return weddingRecord || pdf || mp4 || png || apk || mp3 || mp3Url
                 || decode.endsWith("ai.html")
                 || decode.endsWith("newAi.html")
                 || decode.endsWith("styles.css")
                 || decode.endsWith("marked.min.js")
                 || decode.endsWith("highlight.js")
-                || decode.contains("/ai/");
+                || decode.contains("/ai/")
+                || decode.contains("/tools/");
     }
 
     private boolean isAuthEmpty(FullHttpRequest request) {
