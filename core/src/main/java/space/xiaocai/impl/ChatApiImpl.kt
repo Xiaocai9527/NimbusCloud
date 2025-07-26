@@ -381,12 +381,12 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
     private fun writeAndFlush(chatResponse: OutChatResponse?, context: ChannelHandlerContext) {
         val buf: ByteBuf = Unpooled.wrappedBuffer(
-            gson.toJson(chatResponse).toByteArray()
+            gson.toJson(chatResponse).toByteArray(Charsets.UTF_8)
         )
         val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true)
         val headers = res.headers()
         headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
-        headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+        headers.add(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=UTF-8")
         context.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
     }
 

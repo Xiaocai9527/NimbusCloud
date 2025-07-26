@@ -16,6 +16,7 @@ import java.io.IOException
 
 class DiscordChatStreamCallback(private val context: ChannelHandlerContext, private val gson: Gson) : Callback {
     override fun onFailure(call: Call, e: IOException) {
+        LogUtil.logInfo("chat discord DiscordChatStreamCallback error:${e.message}")
         writeAndFlush(
             OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0),
             gson, context
@@ -24,6 +25,7 @@ class DiscordChatStreamCallback(private val context: ChannelHandlerContext, priv
 
     @Throws(IOException::class)
     override fun onResponse(call: Call, response: Response) {
+        LogUtil.logInfo("chat discord DiscordChatStreamCallback onResponse")
         val okHeaders = response.headers
 
         val res = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)

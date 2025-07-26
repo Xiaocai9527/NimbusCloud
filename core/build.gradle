@@ -49,6 +49,10 @@ dependencies {
 
     // for adb
     implementation 'com.tananaev:adblib:1.3'
+    
+    // for MP3 metadata extraction
+    implementation 'net.jthink:jaudiotagger:3.0.1'
+    
     // SLF4J
     //implementation 'org.slf4j:slf4j-api:1.7.32'
     // Logback

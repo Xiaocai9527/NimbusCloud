@@ -38,6 +38,7 @@ import space.xiaocai.handler.ApiHandler;
 import space.xiaocai.handler.AuthHandler;
 import space.xiaocai.handler.CoreServerHandler;
 import space.xiaocai.impl.ChatApiImpl;
+import space.xiaocai.impl.MediaApiImpl;
 import space.xiaocai.router.Router;
 import space.xiaocai.util.LogUtil;
 
@@ -69,6 +70,7 @@ public class ServerStarter {
                 .create();
         router = new Router(gson);
         router.register(new ChatApiImpl(gson, dataManager));
+        router.register(new MediaApiImpl(gson));
         initNetty();
     }
 

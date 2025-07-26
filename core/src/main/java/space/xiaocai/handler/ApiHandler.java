@@ -72,10 +72,11 @@ public class ApiHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
                         return;
                     }
                     String json = gson.toJson(result);
-                    ByteBuf buf = Unpooled.wrappedBuffer(json.getBytes());
+                    ByteBuf buf = Unpooled.wrappedBuffer(json.getBytes("UTF-8"));
                     DefaultHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true);
 
                     response.headers().add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
+                    response.headers().add(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=UTF-8");
                     String originDomain = msg.headers().get(HttpHeaderNames.ORIGIN);
                     if (!isEmpty(originDomain)) {
                         response.headers().set(HttpHeaderNames.ACCESS_CONTROL_ALLOW_ORIGIN, originDomain);

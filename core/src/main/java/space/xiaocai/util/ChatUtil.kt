@@ -31,13 +31,13 @@ object ChatUtil {
         Thread.sleep(2000)
         var response = OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0)
         val buf: ByteBuf = Unpooled.wrappedBuffer(
-            gson.toJson(response).toByteArray()
+            gson.toJson(response).toByteArray(Charsets.UTF_8)
         )
         val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR,
             buf, true)
         val headers = res.headers()
         headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
-        headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+        headers.add(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=UTF-8")
         context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
     }
 
@@ -69,12 +69,12 @@ object ChatUtil {
 
     fun writeAndFlush(chatResponse: OutChatResponse, gson: Gson, context: ChannelHandlerContext?) {
         val buf: ByteBuf = Unpooled.wrappedBuffer(
-            gson.toJson(chatResponse).toByteArray()
+            gson.toJson(chatResponse).toByteArray(Charsets.UTF_8)
         )
         val res = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, buf, true)
         val headers = res.headers()
         headers.add(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
-        headers.add(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
+        headers.add(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=UTF-8")
         context?.writeAndFlush(res)?.addListener(ChannelFutureListener.CLOSE)
     }
 }
