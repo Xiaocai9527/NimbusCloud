@@ -12,6 +12,7 @@ public class Enums {
         REQUEST_BODY,
         REQUEST_PATH,
         REQUEST_QUERY,
+        REQUEST_PART,
         // for netty channel cxt
         REQUEST_CONTEXT
     }

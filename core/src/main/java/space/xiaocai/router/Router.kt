@@ -13,6 +13,7 @@ import space.xiaocai.util.LogUtil
 import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.http.FullHttpRequest
 import io.netty.handler.codec.http.HttpMethod
+import io.netty.handler.codec.http.multipart.*
 import io.netty.util.CharsetUtil
 import org.apache.commons.math3.util.Pair
 import java.lang.reflect.InvocationTargetException
@@ -49,6 +50,8 @@ class Router(private val gson: Gson) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_PATH, parameter.type))
                     } else if (parameter.isAnnotationPresent(RequestQuery::class.java)) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_QUERY, parameter.type))
+                    } else if (parameter.isAnnotationPresent(RequestPart::class.java)) {
+                        paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_PART, parameter.type))
                     } else if (parameter.isAnnotationPresent(RequestContext::class.java)) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_CONTEXT, parameter.type))
                     }
@@ -151,6 +154,33 @@ class Router(private val gson: Gson) {
                 }
                 Enums.RequestParams.REQUEST_CONTEXT ->{
                     params.add(ctx)
+                }
+                
+                Enums.RequestParams.REQUEST_PART -> {
+                    try {
+                        val decoder = HttpPostRequestDecoder(DefaultHttpDataFactory(), request)
+                        val multipartData = HashMap<String, Any>().apply { put("decoder", decoder) }
+
+                        for (data in decoder.bodyHttpDatas) {
+                            when (data.httpDataType!!) {
+                                InterfaceHttpData.HttpDataType.Attribute -> {
+                                    val attribute = data as Attribute
+                                    multipartData[attribute.name] = attribute.value
+                                }
+                                InterfaceHttpData.HttpDataType.FileUpload -> {
+                                    val fileUpload = data as FileUpload
+                                    if (fileUpload.isCompleted) {
+                                        multipartData[fileUpload.name] = fileUpload
+                                    }
+                                }
+                                else -> {}
+                            }
+                        }
+                        params.add(multipartData)
+                    } catch (e: Exception) {
+                        LogUtil.logError("Error parsing multipart data: ${e.message}")
+                        params.add(HashMap<String, Any>())
+                    }
                 }
             }
         }
