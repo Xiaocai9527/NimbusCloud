@@ -4,6 +4,8 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.*;
+import space.xiaocai.util.LogUtil;
+
 import org.jetbrains.annotations.NotNull;
 
 import java.net.URLDecoder;
@@ -51,6 +53,7 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
 
     private boolean noNeedAuth(FullHttpRequest request) {
         String decode = URLDecoder.decode(request.uri(), StandardCharsets.UTF_8);
+        LogUtil.logInfo("decode:%s", decode);
         boolean weddingRecord = decode.endsWith("wedding_record_low.mp4");
         boolean pdf = decode.endsWith(".pdf");
         boolean mp4 = decode.endsWith(".mp4");
@@ -58,7 +61,8 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
         boolean apk = decode.endsWith(".apk");
         boolean mp3 = decode.endsWith(".mp3");
         boolean mp3Url = decode.contains("musics");
-        return weddingRecord || pdf || mp4 || png || apk || mp3 || mp3Url
+        boolean log = decode.endsWith(".txt")||decode.endsWith(".log");
+        return weddingRecord || pdf || mp4 || png || apk || mp3 || mp3Url || log
                 || decode.endsWith("ai.html")
                 || decode.endsWith("newAi.html")
                 || decode.endsWith("styles.css")

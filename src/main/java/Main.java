@@ -2,12 +2,13 @@ import space.xiaocai.ServerStarter;
 import space.xiaocai.StarterParams;
 import space.xiaocai.configs.AppConfig;
 import space.xiaocai.util.LogUtil;
-
+import space.xiaocai.util.PythonScriptScheduler;
 import java.io.File;
 
 public class Main {
 
     public static void main(String[] args) {
+        initPythonScheduler();
         AppConfig appConfig = AppConfig.getInstance();
         StarterParams params = new StarterParams.Builder()
                 .name(appConfig.getWebName())
@@ -16,6 +17,23 @@ public class Main {
                 .build();
         ServerStarter starter = new ServerStarter(params);
         starter.start();
+    }
+
+    private static void initPythonScheduler() {
+        PythonScriptScheduler pythonScheduler = new PythonScriptScheduler();
+        String dir = getPath() + "/tools/";
+        String scriptPath = dir + "updateRules.py";
+        String argument = dir + "ghelperClashSub.txt";
+        
+        LogUtil.logInfo("Starting Python script scheduler...");
+        pythonScheduler.startScheduledExecution(scriptPath, argument);
+        
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            LogUtil.logInfo("Shutting down Python script scheduler...");
+            if (pythonScheduler != null) {
+                pythonScheduler.shutdown();
+            }
+        }));
     }
 
     // you should return your file root path

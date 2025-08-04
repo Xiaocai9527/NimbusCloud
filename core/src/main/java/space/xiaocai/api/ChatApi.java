@@ -41,6 +41,9 @@ public interface ChatApi {
     @RequestMapper(value = "/rest/api/v1/admin/addToken", method = Enums.RequestMethod.POST)
     void addToken(@RequestBody String token);
 
+    @RequestMapper(value = "/rest/api/v1/updateClashSubs", method = Enums.RequestMethod.POST)
+    void updateClashSubs(@RequestBody String subs);
+
     @RequestMapper(value = "/rest/api/v1/clearChats", method = Enums.RequestMethod.POST)
     void clearChat(@RequestBody ChatClearRequest chatClearRequest);
 

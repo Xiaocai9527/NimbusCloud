@@ -17,6 +17,9 @@ public class SimpleRequestParser<C> implements RequestParamParser<Object> {
 
     @Override
     public Object parse(String json) {
+        if (typeValue == String.class) {
+            return json;
+        }
         return gson.fromJson(json, typeValue);
     }
 }

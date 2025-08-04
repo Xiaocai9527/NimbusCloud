@@ -8,13 +8,18 @@ import java.net.http.HttpResponse;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.CompletableFuture;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Arrays;
 
 import com.google.gson.Gson;
 
 public class DingTalkNotifier {
     
-    private static final String DINGTALK_WEBHOOK_URL = 
-        "https://oapi.dingtalk.com/robot/send?access_token=03b5838f875b1f9fdc0dd8d705c7a2cdfe33eca36ea3be6a5872d93f6495dee8";
+    private static final List<String> DINGTALK_WEBHOOK_URLS = Arrays.asList(
+        "https://oapi.dingtalk.com/robot/send?access_token=1dba34cea96765fb63f82ef4cbf215c6f51c8c33485d4c7f02fc8f4467797673",
+        "https://oapi.dingtalk.com/robot/send?access_token=a7b9696e6aa315870bd0f7673420e4fde9d64bb0fd88276c048fcccc9b8a4600"
+    );
     
     private final HttpClient httpClient;
     private final Gson gson;
@@ -28,31 +33,43 @@ public class DingTalkNotifier {
     
     public CompletableFuture<Boolean> sendFileUploadNotification(String fileName, long fileSize, String filePath) {
         return CompletableFuture.supplyAsync(() -> {
-            try {
-                DingTalkMessage message = createFileUploadMessage(fileName, fileSize, filePath);
-                String jsonPayload = gson.toJson(message);
-                
-                HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(DINGTALK_WEBHOOK_URL))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
-                    .build();
-                
-                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-                
-                if (response.statusCode() == 200) {
-                    LogUtil.logInfo("DingTalk notification sent successfully for file: " + fileName);
-                    return true;
-                } else {
-                    LogUtil.logError("Failed to send DingTalk notification. Status: " + response.statusCode() + 
-                                   ", Response: " + response.body());
-                    return false;
-                }
-                
-            } catch (IOException | InterruptedException e) {
-                LogUtil.logError("Error sending DingTalk notification: " + e.getMessage());
-                return false;
+            DingTalkMessage message = createFileUploadMessage(fileName, fileSize, filePath);
+            String jsonPayload = gson.toJson(message);
+            
+            List<CompletableFuture<Boolean>> futures = new ArrayList<>();
+            
+            for (String webhookUrl : DINGTALK_WEBHOOK_URLS) {
+                CompletableFuture<Boolean> future = CompletableFuture.supplyAsync(() -> {
+                    try {
+                        HttpRequest request = HttpRequest.newBuilder()
+                            .uri(URI.create(webhookUrl))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                            .build();
+                        
+                        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+                        
+                        if (response.statusCode() == 200) {
+                            LogUtil.logInfo("DingTalk notification sent successfully to " + webhookUrl + " for file: " + fileName);
+                            return true;
+                        } else {
+                            LogUtil.logError("Failed to send DingTalk notification to " + webhookUrl + ". Status: " + response.statusCode() + 
+                                           ", Response: " + response.body());
+                            return false;
+                        }
+                        
+                    } catch (IOException | InterruptedException e) {
+                        LogUtil.logError("Error sending DingTalk notification to " + webhookUrl + ": " + e.getMessage());
+                        return false;
+                    }
+                });
+                futures.add(future);
             }
+            
+            // 等待所有请求完成，如果至少有一个成功就返回true
+            return futures.stream()
+                .map(CompletableFuture::join)
+                .anyMatch(success -> success);
         });
     }
     

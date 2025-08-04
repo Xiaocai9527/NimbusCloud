@@ -18,11 +18,9 @@ import space.xiaocai.configs.AppConfig
 import space.xiaocai.data.*
 import space.xiaocai.db.DataManager
 import space.xiaocai.interceptor.CustomLogger
-import space.xiaocai.util.ChatUtil
-import space.xiaocai.util.Const
-import space.xiaocai.util.HttpResUtil
-import space.xiaocai.util.LogUtil
+import space.xiaocai.util.*
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.io.IOException
 import java.nio.charset.Charset
 import java.util.*
@@ -430,6 +428,28 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             LogUtil.logInfo("joinToString:$joinToString")
             AppConfig.getInstance().chatKey = joinToString
         }
+    }
+
+    override fun updateClashSubs(subs: String?) {
+        // save subs to path/tools/clashSubs.txt
+        val path = PathUtil.getPath()
+        // tools exit
+        val toolsDir = File(path, "tools")
+        val clashSubsFile = File(toolsDir, "clashSubs.txt")
+        try {
+            // 确保 tools 目录存在
+            if (!toolsDir.exists()) {
+                toolsDir.mkdirs()
+            }
+
+            // 写入内容到文件（如果文件不存在会自动创建，如果存在会覆盖内容）
+            clashSubsFile.writeText(subs ?: "", Charsets.UTF_8)
+
+            LogUtil.logInfo("Clash订阅已成功保存到: ${clashSubsFile.absolutePath}")
+        } catch (e: Exception) {
+            LogUtil.logError("保存Clash订阅失败: ${e.message}")
+        }
+
     }
 
     override fun clearChat(chatClearRequest: ChatClearRequest?) {
