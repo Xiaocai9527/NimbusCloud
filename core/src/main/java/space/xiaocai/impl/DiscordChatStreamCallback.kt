@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.http.*
 import io.netty.handler.stream.ChunkedStream
+import java.io.IOException
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
@@ -11,16 +12,14 @@ import space.xiaocai.data.OutChatResponse
 import space.xiaocai.util.ChatUtil.writeAndFlush
 import space.xiaocai.util.Const
 import space.xiaocai.util.LogUtil
-import java.io.IOException
 
-
-class DiscordChatStreamCallback(private val context: ChannelHandlerContext, private val gson: Gson) : Callback {
+class DiscordChatStreamCallback(
+        private val context: ChannelHandlerContext,
+        private val gson: Gson
+) : Callback {
     override fun onFailure(call: Call, e: IOException) {
         LogUtil.logInfo("chat discord DiscordChatStreamCallback error:${e.message}")
-        writeAndFlush(
-            OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0),
-            gson, context
-        )
+        writeAndFlush(OutChatResponse.create("服务器内部错误,请重试...", Const.EMPTY, 0, 0.0), gson, context)
     }
 
     @Throws(IOException::class)
@@ -63,22 +62,24 @@ class DiscordChatStreamCallback(private val context: ChannelHandlerContext, priv
         }
 
         //        try {
-//            response.body!!.byteStream().use { inputStream ->  // Try-with-resources for auto-closing
-//                val buffer = ByteArray(8192) // Adjust size as needed
-//                var read: Int
-//                while ((inputStream.read(buffer).also { read = it }) != -1) {
-//                    // Create a new ByteBuf for each chunk read and write it to the context
-//                    val byteBuf = context.alloc().buffer(read)
-//                    byteBuf.writeBytes(buffer, 0, read)
-//                    context.writeAndFlush(DefaultHttpContent(byteBuf))
-//                }`
-//                // End the response
-//                context.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT)
-//            }
-//        } catch (e: Exception) {
-//            e.printStackTrace()
-//            context.close()
-//        }
+        //            response.body!!.byteStream().use { inputStream ->  // Try-with-resources for
+        // auto-closing
+        //                val buffer = ByteArray(8192) // Adjust size as needed
+        //                var read: Int
+        //                while ((inputStream.read(buffer).also { read = it }) != -1) {
+        //                    // Create a new ByteBuf for each chunk read and write it to the
+        // context
+        //                    val byteBuf = context.alloc().buffer(read)
+        //                    byteBuf.writeBytes(buffer, 0, read)
+        //                    context.writeAndFlush(DefaultHttpContent(byteBuf))
+        //                }`
+        //                // End the response
+        //                context.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT)
+        //            }
+        //        } catch (e: Exception) {
+        //            e.printStackTrace()
+        //            context.close()
+        //        }
 
     }
 }

@@ -77,15 +77,14 @@ public class MediaApiImpl implements MediaApi {
     }
     
     private MusicItem extractMusicMetadata(Path filePath, int index) {
+        String fileName = filePath.getFileName().toString();
+        String fileExt = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
         try {
-            String fileName = filePath.getFileName().toString();
-            String fileExt = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
-            
             // Only process audio files that jaudiotagger can handle
             if (!fileExt.equals("mp3") && !fileExt.equals("flac") && !fileExt.equals("m4a") && !fileExt.equals("ogg")) {
                 // For MP4 video files, use basic info
                 String nameWithoutExt = fileName.substring(0, fileName.lastIndexOf('.'));
-                String id = String.valueOf(index);
+                String id = String.valueOf(index + 10);
                 String audioUrl = "https://xiaocai.space/musics/" + fileName;
                 return MusicItem.create(id, nameWithoutExt, "Unknown Artist", "Unknown Album", 
                         "https://picsum.photos/id/" + id + "/200", "3:00", audioUrl);
@@ -94,7 +93,7 @@ public class MediaApiImpl implements MediaApi {
             AudioFile audioFile = AudioFileIO.read(filePath.toFile());
             Tag tag = audioFile.getTag();
             
-            String id = String.valueOf(index);
+            String id = String.valueOf(index + 10);
             String title = getTagValue(tag, FieldKey.TITLE);
             String artist = getTagValue(tag, FieldKey.ARTIST);
             String album = getTagValue(tag, FieldKey.ALBUM);
@@ -111,7 +110,11 @@ public class MediaApiImpl implements MediaApi {
             
         } catch (Exception e) {
             LogUtil.logError("Failed to extract metadata from " + filePath.getFileName() + ": " + e.getMessage());
-            return null;
+            String nameWithoutExt = fileName.substring(0, fileName.lastIndexOf('.'));
+            String id = String.valueOf(index + 10);
+            String audioUrl = "https://xiaocai.space/musics/" + fileName;
+            return MusicItem.create(id, nameWithoutExt, "Unknown Artist", "Unknown Album",
+                    "https://picsum.photos/id/" + id + "/200", "3:00", audioUrl);
         }
     }
     

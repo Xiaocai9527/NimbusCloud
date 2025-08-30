@@ -1,13 +1,23 @@
 package space.xiaocai.api;
 
-import java.io.InputStream;
 import java.util.List;
 
-import io.netty.channel.ChannelHandlerContext;
-import space.xiaocai.annotations.*;
-import space.xiaocai.data.*;
-
 import javax.annotation.Nonnull;
+
+import io.netty.channel.ChannelHandlerContext;
+import space.xiaocai.annotations.Async;
+import space.xiaocai.annotations.RequestBody;
+import space.xiaocai.annotations.RequestContext;
+import space.xiaocai.annotations.RequestMapper;
+import space.xiaocai.annotations.RequestQuery;
+import space.xiaocai.data.ChatClearRequest;
+import space.xiaocai.data.ChatCount;
+import space.xiaocai.data.ChatMessage;
+import space.xiaocai.data.ChatRealRequest;
+import space.xiaocai.data.ChatRealResponse;
+import space.xiaocai.data.ChatRequest;
+import space.xiaocai.data.ChatResponse;
+import space.xiaocai.data.ChatToken;
 
 public interface ChatApi {
 
@@ -29,7 +39,8 @@ public interface ChatApi {
 
     @Async
     @RequestMapper(value = "/rest/api/v4/chat/completions", method = Enums.RequestMethod.GET)
-    ChatResponse chatStreamDiscord(@Nonnull @RequestQuery String prompt, @Nonnull @RequestContext ChannelHandlerContext context);
+    ChatResponse chatStreamDiscord(@Nonnull @RequestQuery String prompt,
+            @Nonnull @RequestContext ChannelHandlerContext context);
 
     @Async
     @RequestMapper(value = "/rest/api/v5/chat/completions", method = Enums.RequestMethod.POST)
@@ -47,7 +58,7 @@ public interface ChatApi {
     @RequestMapper(value = "/rest/api/v1/clearChats", method = Enums.RequestMethod.POST)
     void clearChat(@RequestBody ChatClearRequest chatClearRequest);
 
-    @RequestMapper(value = "/rest/api/v1/addMessage",method = Enums.RequestMethod.POST)
+    @RequestMapper(value = "/rest/api/v1/addMessage", method = Enums.RequestMethod.POST)
     void addMessage(@RequestBody @Nonnull ChatMessage chatMessage);
 
     @RequestMapper(value = "/rest/api/v1/todayChatList")

@@ -26,7 +26,7 @@ public class PythonScriptRunner {
             command.add(scriptPath);
             command.addAll(Arrays.asList(args));
             
-            System.out.println("执行命令: " + String.join(" ", command));
+            LogUtil.logInfo("执行命令: " + String.join(" ", command));
             
             ProcessBuilder processBuilder = new ProcessBuilder(command);
             processBuilder.redirectErrorStream(false); // 分别处理标准输出和错误输出

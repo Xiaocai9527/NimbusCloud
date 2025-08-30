@@ -1,15 +1,5 @@
 package space.xiaocai.impl;
 
-import com.google.gson.Gson;
-import io.netty.handler.codec.http.multipart.Attribute;
-import io.netty.handler.codec.http.multipart.FileUpload;
-import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
-import space.xiaocai.ServerStarter;
-import space.xiaocai.api.FileApi;
-import space.xiaocai.data.FileUploadResult;
-import space.xiaocai.util.DingTalkNotifier;
-import space.xiaocai.util.LogUtil;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,19 +12,28 @@ import java.util.Map;
 
 import javax.annotation.Nonnull;
 
+import com.google.gson.Gson;
+
+import io.netty.handler.codec.http.multipart.FileUpload;
+import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
+import space.xiaocai.ServerStarter;
+import space.xiaocai.api.FileApi;
+import space.xiaocai.data.FileUploadResult;
+import space.xiaocai.util.DingTalkNotifier;
+import space.xiaocai.util.LogUtil;
+
 public class FileApiImpl implements FileApi {
 
     private static final long MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
     private final Gson gson;
     private final DingTalkNotifier dingTalkNotifier;
-    
-    
+
     public FileApiImpl(Gson gson) {
         this.gson = gson;
         this.dingTalkNotifier = new DingTalkNotifier(gson, "https://xiaocai.space");
     }
-    
+
     @Override
     public FileUploadResult uploadLogFile(@Nonnull Map<String, Object> multipartData) {
 
@@ -47,7 +46,7 @@ public class FileApiImpl implements FileApi {
             for (Map.Entry<String, Object> entry : multipartData.entrySet()) {
                 String key = entry.getKey();
                 Object value = entry.getValue();
-                
+
                 if (value instanceof FileUpload) {
                     fileUpload = (FileUpload) value;
                     LogUtil.logInfo("Found file upload: " + key + " -> " + fileUpload.getFilename());
@@ -56,7 +55,7 @@ public class FileApiImpl implements FileApi {
                     LogUtil.logInfo("Found MD5 hash: " + md5Hash);
                 }
                 if (value instanceof HttpPostRequestDecoder) {
-                    decoder = (HttpPostRequestDecoder)value;
+                    decoder = (HttpPostRequestDecoder) value;
                 }
             }
 
@@ -64,36 +63,36 @@ public class FileApiImpl implements FileApi {
             if (fileUpload == null) {
                 return FileUploadResult.failure("No file found in upload request");
             }
-            
+
             if (md5Hash == null || md5Hash.trim().isEmpty()) {
                 return FileUploadResult.failure("MD5 hash is required");
             }
-            
+
             String fileName = fileUpload.getFilename();
             if (fileName == null || fileName.trim().isEmpty()) {
                 return FileUploadResult.failure("File name cannot be empty");
             }
-            
+
             long fileSize = fileUpload.length();
             if (fileSize <= 0) {
                 return FileUploadResult.failure("File content cannot be empty");
             }
-            
+
             if (fileSize > MAX_FILE_SIZE) {
                 return FileUploadResult.failure("File size exceeds maximum limit of " + MAX_FILE_SIZE + " bytes");
             }
-            
+
             // 验证文件名安全性（防止路径遍历攻击）
             if (fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
                 return FileUploadResult.failure("Invalid file name: contains illegal characters");
             }
-            
+
             // 验证文件扩展名（只允许日志文件）
             String lowerFileName = fileName.toLowerCase();
             if (!lowerFileName.endsWith(".log") && !lowerFileName.endsWith(".txt")) {
                 return FileUploadResult.failure("Only .log and .txt files are allowed");
             }
-            
+
             // 获取文件内容并计算MD5
             byte[] fileContent;
             try {
@@ -102,18 +101,18 @@ public class FileApiImpl implements FileApi {
                 LogUtil.logError("Failed to read file content: " + e.getMessage());
                 return FileUploadResult.failure("Failed to read file content");
             }
-            
+
             String calculatedMd5 = calculateMd5(fileContent);
             if (!calculatedMd5.equalsIgnoreCase(md5Hash.trim())) {
-                LogUtil.logError("MD5 verification failed for file: " + fileName + 
-                               ". Expected: " + md5Hash + ", Calculated: " + calculatedMd5);
+                LogUtil.logError("MD5 verification failed for file: " + fileName +
+                        ". Expected: " + md5Hash + ", Calculated: " + calculatedMd5);
                 return FileUploadResult.failure("File integrity check failed");
             }
-            
+
             // 创建c_logs目录
             String logsPath = ServerStarter.path + File.separator + "c_logs";
             Path logsDir = Paths.get(logsPath);
-            
+
             if (!Files.exists(logsDir)) {
                 try {
                     Files.createDirectories(logsDir);
@@ -123,49 +122,49 @@ public class FileApiImpl implements FileApi {
                     return FileUploadResult.failure("Failed to create logs directory");
                 }
             }
-            
+
             // 生成唯一文件名避免冲突
             String uniqueFileName = generateUniqueFileName(fileName, logsDir);
             Path filePath = logsDir.resolve(uniqueFileName);
-            
+
             // 写入文件
             try {
                 Files.write(filePath, fileContent, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-                LogUtil.logInfo("Successfully uploaded log file: " + uniqueFileName + 
-                              " (Size: " + fileSize + " bytes, MD5: " + calculatedMd5 + ")");
-                
+                LogUtil.logInfo("Successfully uploaded log file: " + uniqueFileName +
+                        " (Size: " + fileSize + " bytes, MD5: " + calculatedMd5 + ")");
+
                 // 异步发送 DingTalk 通知
                 dingTalkNotifier.sendFileUploadNotification(uniqueFileName, fileSize, filePath.toString())
-                .thenAccept(success -> {
-                    if (success) {
-                        LogUtil.logInfo("DingTalk notification sent for file: " + uniqueFileName);
-                    } else {
-                        LogUtil.logError("Failed to send DingTalk notification for file: " + uniqueFileName);
-                    }
-                })
-                .exceptionally(throwable -> {
-                    LogUtil.logError("Exception in DingTalk notification: " + throwable.getMessage());
-                    return null;
-                });
+                        .thenAccept(success -> {
+                            if (success) {
+                                LogUtil.logInfo("DingTalk notification sent for file: " + uniqueFileName);
+                            } else {
+                                LogUtil.logError("Failed to send DingTalk notification for file: " + uniqueFileName);
+                            }
+                        })
+                        .exceptionally(throwable -> {
+                            LogUtil.logError("Exception in DingTalk notification: " + throwable.getMessage());
+                            return null;
+                        });
 
                 return FileUploadResult.success(filePath.toString(), calculatedMd5, fileSize);
-                
+
             } catch (IOException e) {
                 LogUtil.logError("Failed to write file " + uniqueFileName + ": " + e.getMessage());
                 return FileUploadResult.failure("Failed to save file: " + e.getMessage());
             }
-            
+
         } catch (Exception e) {
             LogUtil.logError("Unexpected error during file upload: " + e.getMessage());
             return FileUploadResult.failure("Internal server error");
-        } finally{
+        } finally {
             // destory decoder
-            if (decoder!=null) {
+            if (decoder != null) {
                 decoder.destroy();
             }
         }
     }
-    
+
     /**
      * 计算文件内容的MD5哈希值
      */
@@ -173,40 +172,40 @@ public class FileApiImpl implements FileApi {
         try {
             MessageDigest md = MessageDigest.getInstance("MD5");
             byte[] hashBytes = md.digest(fileContent);
-            
+
             StringBuilder sb = new StringBuilder();
             for (byte b : hashBytes) {
                 sb.append(String.format("%02x", b));
             }
             return sb.toString();
-            
+
         } catch (NoSuchAlgorithmException e) {
             LogUtil.logError("MD5 algorithm not available: " + e.getMessage());
             throw new RuntimeException("MD5 calculation failed", e);
         }
     }
-    
+
     /**
      * 生成唯一文件名避免文件名冲突
      */
     private String generateUniqueFileName(String originalFileName, Path directory) {
         String baseName = originalFileName;
         String extension = "";
-        
+
         int lastDotIndex = originalFileName.lastIndexOf('.');
         if (lastDotIndex != -1) {
             baseName = originalFileName.substring(0, lastDotIndex);
             extension = originalFileName.substring(lastDotIndex);
         }
-        
+
         String uniqueFileName = originalFileName;
         int counter = 1;
-        
+
         while (Files.exists(directory.resolve(uniqueFileName))) {
             uniqueFileName = baseName + "_" + counter + extension;
             counter++;
         }
-        
+
         return uniqueFileName;
     }
 }
