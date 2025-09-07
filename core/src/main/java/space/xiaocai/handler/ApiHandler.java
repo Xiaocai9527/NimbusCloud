@@ -51,12 +51,9 @@ public class ApiHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
                 Object result = router.dispatch(msg, ctx);
                 LogUtil.logInfo("result:%s", result);
                 if (result == null) {
-                    DefaultFullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1,
-                            HttpResponseStatus.OK);
-                    ChannelFuture channelFuture = ctx.writeAndFlush(response);
-                    if (!HttpUtil.isKeepAlive(msg)) {
-                        channelFuture.addListener(ChannelFutureListener.CLOSE);
-                    }
+                    // 如果 result 为 null，说明请求已经被 API 方法内部处理并发送了响应
+                    // 因此这里什么都不做，直接返回
+                    return;
                 } else if (result instanceof InputStream) {
                     InputStream stream = (InputStream) result;
 

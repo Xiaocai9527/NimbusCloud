@@ -5,11 +5,15 @@ import space.xiaocai.util.LogUtil;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class AppConfig {
 
     private static final String CONFIG_FILE_NAME = "config.properties";
+    private static final String USER_PREFIX = "user.";
+    private static final Map<String, String> users = new ConcurrentHashMap<>();
 
     private static class AppConfigHolder {
         private static final AppConfig instance = new AppConfig();
@@ -25,9 +29,29 @@ public class AppConfig {
         properties = new Properties();
         try (FileInputStream input = new FileInputStream(CONFIG_FILE_NAME)) {
             properties.load(input);
+            loadUsers();
         } catch (IOException e) {
             LogUtil.logInfo("AppConfig load error:%s", e);
         }
+    }
+
+    private void loadUsers() {
+        for (String propertyName : properties.stringPropertyNames()) {
+            if (propertyName.startsWith(USER_PREFIX)) {
+                String username = propertyName.substring(USER_PREFIX.length());
+                String password = properties.getProperty(propertyName);
+                users.put(username, password);
+                LogUtil.logInfo("Loaded user: %s", username);
+            }
+        }
+    }
+
+    public static boolean isValidUser(String username, String password) {
+        if (username == null || password == null) {
+            return false;
+        }
+        String storedPassword = users.get(username);
+        return storedPassword != null && storedPassword.equals(password);
     }
 
     public String getChatKey() {

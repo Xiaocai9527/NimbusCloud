@@ -33,6 +33,7 @@ import io.netty.handler.codec.http.cors.CorsConfig;
 import io.netty.handler.codec.http.cors.CorsConfigBuilder;
 import io.netty.handler.codec.http.cors.CorsHandler;
 import io.netty.handler.stream.ChunkedWriteHandler;
+import space.xiaocai.api.UserApi;
 import space.xiaocai.db.DataManager;
 import space.xiaocai.handler.ApiHandler;
 import space.xiaocai.handler.AuthHandler;
@@ -75,6 +76,7 @@ public class ServerStarter {
         router.register(new MediaApiImpl(gson));
         router.register(new FileApiImpl(gson));
         router.register(new AutoScriptApiImpl());
+        router.register(new UserApi());
         initNetty();
     }
 
@@ -150,7 +152,7 @@ public class ServerStarter {
                         pipeline.addLast(new CorsHandler(corsConfig));
 
                         pipeline.addLast(new ApiHandler(router, gson));
-                        pipeline.addLast(new AuthHandler(name, password));
+                        pipeline.addLast(new AuthHandler());
                         pipeline.addLast(new CoreServerHandler(path));
                     }
                 });
