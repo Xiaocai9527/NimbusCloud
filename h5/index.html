@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NimbusCloud</title>
+    <link rel="stylesheet" href="main.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div id="breadcrumb" class="breadcrumb"></div>
+            <div class="search-container">
+                <input type="text" id="search-box" placeholder="搜索文件...">
+            </div>
+            <button id="upload-btn" class="upload-btn">上传文件</button>
+        </header>
+
+        <main id="file-container" class="file-container">
+            <!-- 文件和文件夹将由 JS 动态插入这里 -->
+        </main>
+    </div>
+
+    <!-- 隐藏的文件上传输入框 -->
+    <input type="file" id="file-input" multiple style="display: none;">
+
+    <script src="main.js"></script>
+</body>
+</html>

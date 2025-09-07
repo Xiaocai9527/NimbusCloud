@@ -94,7 +94,7 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
         return weddingRecord || pdf || mp4 || png || apk || mp3 || mp3Url || log
                 || decode.endsWith("ai.html")
                 || decode.endsWith("newAi.html")
-                || decode.contains("/ai/")
-                || decode.contains("/tools/");
+                || decode.contains("/ai/");
+//                || decode.contains("/tools/");
     }
 }

@@ -36,6 +36,11 @@ public class CoreServerHandler extends SimpleChannelInboundHandler<HttpObject> {
             String currentUri = httpRequest.uri();
             LogUtil.logInfo("uri:%s", URLDecoder.decode(currentUri, StandardCharsets.UTF_8));
 
+            // 如果是根路径，则重定向到新的 index.html
+            if ("/".equals(currentUri)) {
+                currentUri = "/index.html";
+            }
+
             String decode = URLDecoder.decode(currentUri, StandardCharsets.UTF_8);
             if (decode.startsWith("/")) {
                 decode = decode.substring(1);

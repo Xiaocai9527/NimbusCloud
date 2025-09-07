@@ -1,5 +1,16 @@
 package space.xiaocai.impl;
 
+import com.google.gson.Gson;
+import io.netty.handler.codec.http.multipart.FileUpload;
+import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
+import space.xiaocai.ServerStarter;
+import space.xiaocai.api.FileApi;
+import space.xiaocai.data.FileInfo;
+import space.xiaocai.data.FileUploadResult;
+import space.xiaocai.util.DingTalkNotifier;
+import space.xiaocai.util.LogUtil;
+
+import javax.annotation.Nonnull;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -8,19 +19,10 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
-
-import javax.annotation.Nonnull;
-
-import com.google.gson.Gson;
-
-import io.netty.handler.codec.http.multipart.FileUpload;
-import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
-import space.xiaocai.ServerStarter;
-import space.xiaocai.api.FileApi;
-import space.xiaocai.data.FileUploadResult;
-import space.xiaocai.util.DingTalkNotifier;
-import space.xiaocai.util.LogUtil;
 
 public class FileApiImpl implements FileApi {
 
@@ -83,7 +85,7 @@ public class FileApiImpl implements FileApi {
             }
 
             // 验证文件名安全性（防止路径遍历攻击）
-            if (fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+            if (fileName.contains(".." ) || fileName.contains("/") || fileName.contains("\\")) {
                 return FileUploadResult.failure("Invalid file name: contains illegal characters");
             }
 
@@ -163,6 +165,53 @@ public class FileApiImpl implements FileApi {
                 decoder.destroy();
             }
         }
+    }
+
+    @Override
+    public List<FileInfo> listFiles(String path) {
+        LogUtil.logInfo("Request to list files for path: %s", path);
+
+        // 安全检查：防止路径为空或包含 ".."
+        if (path == null || path.contains("..")) {
+            LogUtil.logError("Invalid path requested: %s", path);
+            return Collections.emptyList();
+        }
+
+        // 构建绝对路径
+        Path targetPath = Paths.get(ServerStarter.path, path).normalize();
+        File targetDir = targetPath.toFile();
+
+        // 检查路径是否存在且为目录
+        if (!targetDir.exists() || !targetDir.isDirectory()) {
+            LogUtil.logError("Path does not exist or is not a directory: %s", targetPath);
+            return Collections.emptyList();
+        }
+
+        File[] files = targetDir.listFiles();
+        if (files == null) {
+            LogUtil.logError("Failed to list files for path: %s", targetPath);
+            return Collections.emptyList();
+        }
+
+        List<FileInfo> fileInfos = new ArrayList<>();
+        for (File file : files) {
+            String type = file.isDirectory() ? "directory" : "file";
+            long size = file.isFile() ? file.length() : 0;
+            fileInfos.add(new FileInfo(file.getName(), type, size, file.lastModified()));
+        }
+
+        // 排序：文件夹在前，文件在后，然后按名称排序
+        fileInfos.sort((f1, f2) -> {
+            if (f1.getType().equals("directory") && !f2.getType().equals("directory")) {
+                return -1;
+            }
+            if (!f1.getType().equals("directory") && f2.getType().equals("directory")) {
+                return 1;
+            }
+            return f1.getName().compareToIgnoreCase(f2.getName());
+        });
+
+        return fileInfos;
     }
 
     /**
