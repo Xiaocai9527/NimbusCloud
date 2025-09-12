@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Rendering ---
     function renderFiles(files) {
         fileContainer.innerHTML = '';
-        allFiles = files; // Cache for searching
+        // allFiles = files; // Bug fix: Removed this line. Caching is now handled in navigateTo.
 
         if (files.length === 0) {
             fileContainer.innerHTML = '<p>这个文件夹是空的</p>';
@@ -91,6 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function navigateTo(path) {
         currentPath = path;
         const files = await fetchFiles(path);
+        allFiles = files; // Bug fix: Cache the full list of files for searching here.
         renderFiles(files);
         renderBreadcrumb(path);
         searchBox.value = ''; // Clear search on navigation
