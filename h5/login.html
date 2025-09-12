@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>登录 - NimbusCloud</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -14,6 +16,7 @@
             height: 100vh;
             margin: 0;
         }
+
         .login-container {
             background-color: #fff;
             padding: 40px;
@@ -23,6 +26,7 @@
             max-width: 400px;
             box-sizing: border-box;
         }
+
         .login-container h1 {
             font-size: 24px;
             font-weight: 600;
@@ -30,15 +34,18 @@
             margin-bottom: 24px;
             color: #333;
         }
+
         .form-group {
             margin-bottom: 20px;
         }
+
         .form-group label {
             display: block;
             margin-bottom: 8px;
             font-weight: 500;
             color: #555;
         }
+
         .form-group input {
             width: 100%;
             padding: 12px;
@@ -47,11 +54,13 @@
             box-sizing: border-box;
             font-size: 16px;
         }
+
         .form-group input:focus {
             border-color: #007bff;
             outline: none;
             box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
         }
+
         .btn {
             width: 100%;
             padding: 12px;
@@ -64,17 +73,26 @@
             cursor: pointer;
             transition: background-color 0.3s ease;
         }
+
         .btn:hover {
             background-color: #0056b3;
         }
+
         .error-message {
             color: #dc3545;
             text-align: center;
             margin-top: 16px;
             display: none;
         }
+
+        .redirect-message {
+            color: #28a745;
+            text-align: center;
+            margin-top: 16px;
+        }
     </style>
 </head>
+
 <body>
     <div class="login-container">
         <h1>NimbusCloud 登录</h1>
@@ -90,10 +108,32 @@
             <button type="submit" class="btn">登录</button>
         </form>
         <p id="errorMessage" class="error-message"></p>
+        <p id="redirectMessage" class="redirect-message"></p>
     </div>
 
     <script>
-        document.getElementById('loginForm').addEventListener('submit', async function(event) {
+        // 页面加载时检查登录状态
+        document.addEventListener('DOMContentLoaded', function () {
+            // 检查是否已经在登录页面，避免循环重定向
+            if (window.location.pathname === '/index.html' || window.location.pathname === '/') {
+                console.log('Already on login page or index, skipping redirect check');
+                return;
+            }
+
+            // 检查登录状态
+            if (localStorage.getItem('isLoggedIn') === 'true') {
+                console.log('User is logged in, redirecting to index');
+                // 显示重定向消息
+                document.getElementById('redirectMessage').textContent = '已登录，正在跳转...';
+                // 使用setTimeout避免立即重定向导致的页面闪烁
+                setTimeout(() => {
+                    window.location.replace('/index.html');
+                }, 500);
+            }
+        });
+
+        // 登录表单提交逻辑
+        document.getElementById('loginForm').addEventListener('submit', async function (event) {
             event.preventDefault();
 
             const username = document.getElementById('username').value;
@@ -115,8 +155,15 @@
                 if (response.ok) {
                     const result = await response.json();
                     if (result.success) {
-                        // 登录成功，跳转到主页
-                        window.location.href = '/';
+                        // 登录成功，设置标志并跳转到主页
+                        localStorage.setItem('isLoggedIn', 'true');
+                        localStorage.setItem('username', username);
+                        document.getElementById('redirectMessage').textContent = '登录成功，正在跳转...';
+
+                        // 添加短暂延迟让用户看到成功消息
+                        setTimeout(() => {
+                            window.location.replace('/index.html');
+                        }, 1000);
                     } else {
                         errorMessage.textContent = result.message || '用户名或密码错误';
                         errorMessage.style.display = 'block';
@@ -133,4 +180,5 @@
         });
     </script>
 </body>
+
 </html>

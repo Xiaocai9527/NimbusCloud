@@ -8,11 +8,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- API Fetching ---
     async function fetchFiles(path) {
+        // 关键修复：当 path 为空时，明确请求根目录 "/"，以绕开后端 bug
+        const requestPath = path === '' ? '/' : path;
         try {
-            const response = await fetch(`/api/files/list?path=${encodeURIComponent(path)}`);
+            const response = await fetch(`/api/files/list?path=${encodeURIComponent(requestPath)}`);
             if (!response.ok) {
                 if (response.status === 401) {
-                    // If unauthorized, redirect to login page
+                    // 如果未授权，清除登录标志并重定向到登录页
+                    localStorage.removeItem('isLoggedIn');
                     window.location.href = '/login.html';
                 }
                 throw new Error(`Network response was not ok: ${response.statusText}`);
@@ -20,6 +23,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return await response.json();
         } catch (error) {
             console.error('Failed to fetch files:', error);
+            // 在 catch 块中也检查一下，以防是网络错误但实际上是登录问题
+            if (error.message.includes('401')) {
+                 localStorage.removeItem('isLoggedIn');
+                 window.location.href = '/login.html';
+            }
             alert('无法加载文件列表，请检查连接或重新登录。');
             return [];
         }
