@@ -72,4 +72,16 @@ public class FileInfo {
     public void setSnippet(String snippet) {
         this.snippet = snippet;
     }
+
+    @Override
+    public String toString() {
+        return "FileInfo{" +
+                "name='" + name + '\'' +
+                ", type='" + type + '\'' +
+                ", size=" + size +
+                ", lastModified=" + lastModified +
+                ", path='" + path + '\'' +
+                ", snippet='" + snippet + '\'' +
+                '}';
+    }
 }

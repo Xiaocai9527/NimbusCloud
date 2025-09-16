@@ -196,8 +196,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!target) return;
 
         const path = target.dataset.path;
-        closeSearchModal();
-        navigateTo(path);
+        const name = target.dataset.name;
+        
+        // Combine path and name to form the full file path
+        // Ensure no double slashes if path is root ('/')
+        const fullPath = path ? `${path}/${name}` : name;
+        
+        // Open the file directly in a new tab, without closing the modal
+        window.open(`/${encodeURIComponent(fullPath)}`, '_blank');
     });
 
     function closeSearchModal() {

@@ -388,7 +388,11 @@ public class FileApiImpl implements FileApi {
         }
 
         // 3. If it's a directory, recurse into its children
-        if (currentFile.isDirectory()) {
+        String fileName = currentFile.getName();
+        if (currentFile.isDirectory()
+                && !fileName.startsWith(".")
+                && !fileName.contains("晶晶")
+                && !fileName.contains("log")) {
             File[] children = currentFile.listFiles();
             if (children != null) {
                 for (File child : children) {
@@ -400,8 +404,9 @@ public class FileApiImpl implements FileApi {
 
     private boolean isTextFile(Path path) {
         String fileName = path.getFileName().toString().toLowerCase();
-        return fileName.endsWith(".txt") || fileName.endsWith(".md") || fileName.endsWith(".java") ||
-                fileName.endsWith(".js") || fileName.endsWith(".html") || fileName.endsWith(".css") ||
-                fileName.endsWith(".log") || fileName.endsWith(".xml") || fileName.endsWith(".json");
+        return fileName.endsWith(".txt") || fileName.endsWith(".md");
+//                || fileName.endsWith(".java");
+                //fileName.endsWith(".js") || fileName.endsWith(".html") || fileName.endsWith(".css") ||
+                //fileName.endsWith(".log") || fileName.endsWith(".xml") || fileName.endsWith(".json");
     }
 }
