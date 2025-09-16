@@ -114,21 +114,35 @@
     <script>
         // 页面加载时检查登录状态
         document.addEventListener('DOMContentLoaded', function () {
-            // 检查是否已经在登录页面，避免循环重定向
-            if (window.location.pathname === '/index.html' || window.location.pathname === '/') {
-                console.log('Already on login page or index, skipping redirect check');
-                return;
-            }
-
-            // 检查登录状态
+            // 检查本地是否存有登录标记
             if (localStorage.getItem('isLoggedIn') === 'true') {
-                console.log('User is logged in, redirecting to index');
-                // 显示重定向消息
-                document.getElementById('redirectMessage').textContent = '已登录，正在跳转...';
-                // 使用setTimeout避免立即重定向导致的页面闪烁
-                setTimeout(() => {
-                    window.location.replace('/index.html');
-                }, 500);
+                // 向服务器验证 session 是否依然有效
+                fetch('/api/user/check', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                }).then(response => {
+                    if (response.ok) {
+                        // Session 有效，跳转到主页
+                        console.log('Session is valid, redirecting to index');
+                        document.getElementById('redirectMessage').textContent = '已登录，正在跳转...';
+                        setTimeout(() => {
+                            window.location.replace('/index.html');
+                        }, 500);
+                    } else {
+                        // Session 无效或已过期
+                        console.log('Session is invalid, clearing local storage');
+                        localStorage.removeItem('isLoggedIn');
+                        localStorage.removeItem('username');
+                        // 停留在登录页，无需做任何事
+                    }
+                }).catch(error => {
+                    // 网络错误等，也清除本地标记
+                    console.error('Error checking session:', error);
+                    localStorage.removeItem('isLoggedIn');
+                    localStorage.removeItem('username');
+                });
             }
         });
 

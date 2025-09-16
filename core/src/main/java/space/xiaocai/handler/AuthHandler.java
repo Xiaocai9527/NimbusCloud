@@ -34,7 +34,9 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
 
             // 2. 检查 Session 是否有效
             String sessionId = parseSessionId(request);
-            if (SessionManager.isSessionValid(sessionId)) {
+            boolean sessionValid = SessionManager.isSessionValid(sessionId);
+            LogUtil.logInfo("sessionId:%s, sessionValid:%s", sessionId, sessionValid);
+            if (sessionValid) {
                 // Session 有效，放行
                 ctx.fireChannelRead(request);
             } else {
@@ -68,33 +70,45 @@ public class AuthHandler extends ChannelInboundHandlerAdapter {
     }
 
     private boolean noNeedAuth(FullHttpRequest request) {
-        String decode = URLDecoder.decode(request.uri(), StandardCharsets.UTF_8);
-        LogUtil.logInfo("Checking auth for decoded URI: %s", decode);
+        String uri;
+        try {
+            uri = URLDecoder.decode(request.uri(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            // Handle decoding error, maybe deny access
+            return false;
+        }
 
-        // 新增白名单路径
-        if (decode.equals("/login.html") || decode.equals("/api/login")) {
+        LogUtil.logInfo("Checking auth for decoded URI: %s", uri);
+
+        // 1. 核心认证豁免路径
+        if (uri.equals("/login.html") || uri.equals("/api/login") || uri.equals("/favicon.svg")) {
             return true;
         }
 
-        // 检查静态资源等
-        boolean isStaticAsset = decode.endsWith(".css") || decode.endsWith(".js");
-        if (isStaticAsset) {
+        // 2. 静态资源
+        if (uri.startsWith("/main.css") || uri.startsWith("/main.js")) {
+            return true;
+        }
+        
+        // 3. AI 相关的公开路径
+        if (uri.endsWith("ai.html") || uri.endsWith("newAi.html") || uri.contains("/ai/")) {
             return true;
         }
 
-        // 原有的白名单逻辑
-        boolean weddingRecord = decode.endsWith("wedding_record_low.mp4");
-        boolean pdf = decode.endsWith(".pdf");
-        boolean mp4 = decode.endsWith(".mp4");
-        boolean png = decode.endsWith(".png");
-        boolean apk = decode.endsWith(".apk");
-        boolean mp3 = decode.endsWith(".mp3");
-        boolean mp3Url = decode.contains("musics");
-        boolean log = decode.endsWith(".txt") || decode.endsWith(".log");
-        return weddingRecord || pdf || mp4 || png || apk || mp3 || mp3Url || log
-                || decode.endsWith("ai.html")
-                || decode.endsWith("newAi.html")
-                || decode.contains("/ai/");
-//                || decode.contains("/tools/");
+        // 4. 其他您定义的特殊文件类型或路径
+        boolean isSpecialFile = uri.endsWith("wedding_record_low.mp4") ||
+                                uri.endsWith(".pdf") ||
+                                uri.endsWith(".mp4") ||
+                                uri.endsWith(".png") ||
+                                uri.endsWith(".apk") ||
+                                uri.endsWith(".mp3") ||
+                                uri.endsWith(".txt") ||
+                                uri.endsWith(".log");
+
+        if (isSpecialFile) {
+            return true;
+        }
+
+        return uri.contains("musics");
     }
 }

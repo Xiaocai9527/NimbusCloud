@@ -18,21 +18,18 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const response = await fetch(`/api/files/list?path=${encodeURIComponent(requestPath)}`);
             if (!response.ok) {
-                if (response.status === 401) {
-                    localStorage.removeItem('isLoggedIn');
-                    window.location.href = '/login.html';
-                }
-                throw new Error(`Network response was not ok: ${response.statusText}`);
+                // 任何非成功的响应（包括 401, 500 等）都应视为需要重新登录
+                throw new Error(`Authentication or server error: ${response.status}`);
             }
             return await response.json();
         } catch (error) {
-            console.error('Failed to fetch files:', error);
-            if (error.message.includes('401')) {
-                 localStorage.removeItem('isLoggedIn');
-                 window.location.href = '/login.html';
-            }
-            alert('无法加载文件列表，请检查连接或重新登录。');
-            return [];
+            // 捕获所有 fetch 错误（网络错误、认证错误等）
+            console.error('Failed to fetch files, redirecting to login:', error);
+            localStorage.removeItem('isLoggedIn');
+            localStorage.removeItem('username');
+            window.location.href = '/login.html';
+            // 返回一个永远不会解析的 Promise，以防止后续代码执行
+            return new Promise(() => {});
         }
     }
 

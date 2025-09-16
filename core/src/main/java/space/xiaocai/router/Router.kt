@@ -1,21 +1,21 @@
 package space.xiaocai.router
 
 import com.google.gson.Gson
-import space.xiaocai.api.Enums
-import space.xiaocai.api.RequestParamParser
-import space.xiaocai.annotations.*
-import space.xiaocai.impl.AsyncRequestParser
-import space.xiaocai.impl.RequestWithIpParser
-import space.xiaocai.impl.SimpleRequestParser
-import space.xiaocai.util.Const
-import space.xiaocai.util.HttpResUtil
-import space.xiaocai.util.LogUtil
 import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.http.FullHttpRequest
 import io.netty.handler.codec.http.HttpMethod
 import io.netty.handler.codec.http.multipart.*
 import io.netty.util.CharsetUtil
 import org.apache.commons.math3.util.Pair
+import space.xiaocai.annotations.*
+import space.xiaocai.api.Enums
+import space.xiaocai.api.RequestParamParser
+import space.xiaocai.impl.AsyncRequestParser
+import space.xiaocai.impl.RequestWithIpParser
+import space.xiaocai.impl.SimpleRequestParser
+import space.xiaocai.util.Const
+import space.xiaocai.util.HttpResUtil
+import space.xiaocai.util.LogUtil
 import java.lang.reflect.InvocationTargetException
 import java.net.URI
 
@@ -54,6 +54,8 @@ class Router(private val gson: Gson) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_PART, parameter.type))
                     } else if (parameter.isAnnotationPresent(RequestContext::class.java)) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_CONTEXT, parameter.type))
+                    } else if (parameter.isAnnotationPresent(RequestSelf::class.java)) {
+                        paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_SELF, parameter.type))
                     }
                     LogUtil.logInfo("annotation method:${annotation.method}")
                 }
@@ -155,7 +157,11 @@ class Router(private val gson: Gson) {
                 Enums.RequestParams.REQUEST_CONTEXT ->{
                     params.add(ctx)
                 }
-                
+
+                Enums.RequestParams.REQUEST_SELF -> {
+                    params.add(request)
+                }
+
                 Enums.RequestParams.REQUEST_PART -> {
                     try {
                         val decoder = HttpPostRequestDecoder(DefaultHttpDataFactory(), request)

@@ -14,7 +14,9 @@ public class Enums {
         REQUEST_QUERY,
         REQUEST_PART,
         // for netty channel cxt
-        REQUEST_CONTEXT
+        REQUEST_CONTEXT,
+        // for netty request self
+        REQUEST_SELF,
     }
 
 }
