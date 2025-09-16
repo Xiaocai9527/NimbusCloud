@@ -142,3 +142,88 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Initial Load ---
     navigateTo('');
 });
+
+
+// --- Drag and Drop Upload ---
+document.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    document.body.classList.add('dragging');
+}, false);
+
+document.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+}, false);
+
+document.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Add a small delay to prevent flickering when moving over child elements
+    setTimeout(() => {
+        document.body.classList.remove('dragging');
+    }, 100);
+}, false);
+
+document.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    document.body.classList.remove('dragging');
+
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        uploadFiles(files);
+    }
+}, false);
+
+// --- Button Click Upload ---
+const uploadButton = document.getElementById('upload-btn');
+const fileInput = document.getElementById('file-input');
+
+uploadButton.addEventListener('click', () => {
+    fileInput.click();
+});
+
+fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) {
+        uploadFiles(fileInput.files);
+    }
+});
+
+
+// --- Upload Logic ---
+async function uploadFiles(files) {
+    // Get current path from the breadcrumb's last element or default to root
+    const breadcrumbLinks = document.querySelectorAll('#breadcrumb a');
+    const currentPath = breadcrumbLinks.length > 0 ? breadcrumbLinks[breadcrumbLinks.length - 1].dataset.path : '';
+
+    const formData = new FormData();
+    formData.append('path', currentPath);
+    for (const file of files) {
+        formData.append('files', file);
+    }
+
+    try {
+        const response = await fetch('/api/files/upload', {
+            method: 'POST',
+            body: formData
+            // Headers are not needed; the browser sets multipart/form-data with the boundary
+        });
+
+        if (response.ok) {
+            alert('文件上传成功！');
+            // Refresh the file list
+            const breadcrumbLinks = document.querySelectorAll('#breadcrumb a');
+            const currentPath = breadcrumbLinks.length > 0 ? breadcrumbLinks[breadcrumbLinks.length - 1].dataset.path : '';
+            // This is a bit of a hack to re-trigger navigation. A more robust solution
+            // might involve a dedicated refresh function.
+            document.querySelector(`#breadcrumb a[data-path="${currentPath}"]`).click();
+        } else {
+            const errorData = await response.json();
+            throw new Error(errorData.message || '上传失败');
+        }
+    } catch (error) {
+        console.error('Upload error:', error);
+        alert(`上传出错: ${error.message}`);
+    }
+}

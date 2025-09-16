@@ -214,6 +214,77 @@ public class FileApiImpl implements FileApi {
         return fileInfos;
     }
 
+    @Override
+    public FileUploadResult uploadFiles(@Nonnull Map<String, Object> multipartData) {
+        HttpPostRequestDecoder decoder = null;
+        try {
+            List<FileUpload> fileUploads = new ArrayList<>();
+            String path = null;
+
+            for (Map.Entry<String, Object> entry : multipartData.entrySet()) {
+                String key = entry.getKey();
+                Object value = entry.getValue();
+
+                if (value instanceof FileUpload) {
+                    fileUploads.add((FileUpload) value);
+                } else if ("path".equals(key) && value instanceof String) {
+                    path = (String) value;
+                } else if (value instanceof HttpPostRequestDecoder) {
+                    decoder = (HttpPostRequestDecoder) value;
+                }
+            }
+
+            if (fileUploads.isEmpty()) {
+                return FileUploadResult.failure("No files to upload.");
+            }
+
+            // 安全检查：防止路径遍历
+            if (path == null || path.contains("..")) {
+                return FileUploadResult.failure("Invalid target path.");
+            }
+
+            Path targetDir = Paths.get(ServerStarter.path, path).normalize();
+
+            // 确保目标是 ServerStarter.path 的子目录
+            if (!targetDir.startsWith(Paths.get(ServerStarter.path))) {
+                return FileUploadResult.failure("Target path is outside of the allowed directory.");
+            }
+
+            if (!Files.exists(targetDir)) {
+                try {
+                    Files.createDirectories(targetDir);
+                } catch (IOException e) {
+                    LogUtil.logError("Failed to create directory: " + targetDir, e);
+                    return FileUploadResult.failure("Failed to create target directory.");
+                }
+            }
+
+            for (FileUpload fileUpload : fileUploads) {
+                String fileName = fileUpload.getFilename();
+                Path filePath = targetDir.resolve(fileName);
+                try {
+                    // 使用 getChunk 操作来避免将整个文件加载到内存中
+                    fileUpload.renameTo(filePath.toFile());
+                    LogUtil.logInfo("Successfully saved file: " + filePath);
+                } catch (IOException e) {
+                    LogUtil.logError("Failed to save file: " + filePath, e);
+                    // 如果一个文件失败，可以决定是继续还是中止
+                    return FileUploadResult.failure("Failed to save file: " + fileName);
+                }
+            }
+
+            return FileUploadResult.success("All files uploaded successfully.", "", fileUploads.size());
+
+        } catch (Exception e) {
+            LogUtil.logError("Unexpected error during file upload: " + e.getMessage(), e);
+            return FileUploadResult.failure("Internal server error.");
+        } finally {
+            if (decoder != null) {
+                decoder.destroy();
+            }
+        }
+    }
+
     /**
      * 计算文件内容的MD5哈希值
      */

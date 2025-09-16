@@ -30,4 +30,12 @@ public interface FileApi {
      */
     @RequestMapper(value = "/api/files/list", method = Enums.RequestMethod.GET)
     List<FileInfo> listFiles(@RequestQuery String path);
+
+    /**
+     * 上传文件到指定目录
+     * @param multipartData 包含文件和路径的 multipart 数据
+     * @return 上传结果
+     */
+    @RequestMapper(value = "/api/files/upload", method = Enums.RequestMethod.POST)
+    FileUploadResult uploadFiles(@Nonnull @RequestPart Map<String, Object> multipartData);
 }
