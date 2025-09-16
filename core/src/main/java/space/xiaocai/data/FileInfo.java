@@ -5,12 +5,23 @@ public class FileInfo {
     private String type; // "directory" or "file"
     private long size;
     private long lastModified;
+    private String path; // For search results, the relative path to the file
+    private String snippet; // For search results, a snippet of the matched content
 
     public FileInfo(String name, String type, long size, long lastModified) {
         this.name = name;
         this.type = type;
         this.size = size;
         this.lastModified = lastModified;
+    }
+
+    public FileInfo(String name, String type, long size, long lastModified, String path, String snippet) {
+        this.name = name;
+        this.type = type;
+        this.size = size;
+        this.lastModified = lastModified;
+        this.path = path;
+        this.snippet = snippet;
     }
 
     // Getters and setters
@@ -44,5 +55,21 @@ public class FileInfo {
 
     public void setLastModified(long lastModified) {
         this.lastModified = lastModified;
+    }
+
+    public String getPath() {
+        return path;
+    }
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    public String getSnippet() {
+        return snippet;
+    }
+
+    public void setSnippet(String snippet) {
+        this.snippet = snippet;
     }
 }

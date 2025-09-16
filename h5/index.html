@@ -12,8 +12,9 @@
         <header class="header">
             <div id="breadcrumb" class="breadcrumb"></div>
             <div class="search-container">
-                <input type="text" id="search-box" placeholder="搜索文件...">
+                <input type="text" id="search-box" placeholder="搜索当前目录...">
             </div>
+            <button id="global-search-btn" class="global-search-btn">全局搜索</button>
             <button id="upload-btn" class="upload-btn">上传文件</button>
         </header>
 
@@ -24,6 +25,19 @@
 
     <!-- 隐藏的文件上传输入框 -->
     <input type="file" id="file-input" multiple style="display: none;">
+
+    <!-- 全局搜索模态框 -->
+    <div id="search-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <header class="modal-header">
+                <h2>全局搜索结果</h2>
+                <button id="modal-close-btn" class="modal-close-btn">&times;</button>
+            </header>
+            <div id="search-results-container" class="search-results-container">
+                <!-- 搜索结果将由 JS 动态插入这里 -->
+            </div>
+        </div>
+    </div>
 
     <script src="main.js"></script>
 </body>

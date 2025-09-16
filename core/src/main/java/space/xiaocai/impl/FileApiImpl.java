@@ -328,4 +328,80 @@ public class FileApiImpl implements FileApi {
 
         return uniqueFileName;
     }
+
+    @Override
+    public List<FileInfo> searchFiles(String q) {
+        LogUtil.logInfo("Async global search started for query: %s", q);
+        if (q == null || q.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<FileInfo> results = new ArrayList<>();
+        Path rootPath = Paths.get(ServerStarter.path);
+        String lowerCaseQuery = q.toLowerCase();
+
+        recursiveSearch(rootPath.toFile(), rootPath, lowerCaseQuery, results);
+
+        LogUtil.logInfo("Async global search finished. Found %d results.", results.size());
+        return results;
+    }
+
+    private void recursiveSearch(File currentFile, Path rootPath, String lowerCaseQuery, List<FileInfo> results) {
+        if (!currentFile.canRead()) {
+            return; // Skip unreadable files/directories
+        }
+
+        // 1. Check the file/directory itself for name match
+        if (currentFile.getName().toLowerCase().contains(lowerCaseQuery)) {
+            if (currentFile.isFile()) {
+                String relativePath = rootPath.relativize(currentFile.toPath().getParent()).toString();
+                results.add(new FileInfo(
+                        currentFile.getName(),
+                        "file",
+                        currentFile.length(),
+                        currentFile.lastModified(),
+                        File.separator + relativePath,
+                        null
+                ));
+            }
+        } else if (currentFile.isFile() && isTextFile(currentFile.toPath())) {
+            // 2. If it's a text file and name didn't match, check content
+            try {
+                List<String> lines = Files.readAllLines(currentFile.toPath());
+                for (String line : lines) {
+                    if (line.toLowerCase().contains(lowerCaseQuery)) {
+                        String relativePath = rootPath.relativize(currentFile.toPath().getParent()).toString();
+                        results.add(new FileInfo(
+                                currentFile.getName(),
+                                "file",
+                                currentFile.length(),
+                                currentFile.lastModified(),
+                                File.separator + relativePath,
+                                line.trim()
+                        ));
+                        break; // Found a match, stop reading this file
+                    }
+                }
+            } catch (IOException e) {
+                LogUtil.logError("Error reading file content for search: " + currentFile.getAbsolutePath(), e);
+            }
+        }
+
+        // 3. If it's a directory, recurse into its children
+        if (currentFile.isDirectory()) {
+            File[] children = currentFile.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    recursiveSearch(child, rootPath, lowerCaseQuery, results);
+                }
+            }
+        }
+    }
+
+    private boolean isTextFile(Path path) {
+        String fileName = path.getFileName().toString().toLowerCase();
+        return fileName.endsWith(".txt") || fileName.endsWith(".md") || fileName.endsWith(".java") ||
+                fileName.endsWith(".js") || fileName.endsWith(".html") || fileName.endsWith(".css") ||
+                fileName.endsWith(".log") || fileName.endsWith(".xml") || fileName.endsWith(".json");
+    }
 }

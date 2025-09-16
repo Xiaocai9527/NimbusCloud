@@ -3,18 +3,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const breadcrumb = document.getElementById('breadcrumb');
     const searchBox = document.getElementById('search-box');
 
+    // Global Search Elements
+    const globalSearchBtn = document.getElementById('global-search-btn');
+    const searchModal = document.getElementById('search-modal');
+    const modalCloseBtn = document.getElementById('modal-close-btn');
+    const searchResultsContainer = document.getElementById('search-results-container');
+
     let currentPath = '';
     let allFiles = []; // Store all files for the current directory for searching
 
     // --- API Fetching ---
     async function fetchFiles(path) {
-        // 关键修复：当 path 为空时，明确请求根目录 "/"，以绕开后端 bug
         const requestPath = path === '' ? '/' : path;
         try {
             const response = await fetch(`/api/files/list?path=${encodeURIComponent(requestPath)}`);
             if (!response.ok) {
                 if (response.status === 401) {
-                    // 如果未授权，清除登录标志并重定向到登录页
                     localStorage.removeItem('isLoggedIn');
                     window.location.href = '/login.html';
                 }
@@ -23,7 +27,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return await response.json();
         } catch (error) {
             console.error('Failed to fetch files:', error);
-            // 在 catch 块中也检查一下，以防是网络错误但实际上是登录问题
             if (error.message.includes('401')) {
                  localStorage.removeItem('isLoggedIn');
                  window.location.href = '/login.html';
@@ -33,31 +36,40 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    async function fetchGlobalSearch(query) {
+        try {
+            const response = await fetch(`/api/files/search?q=${encodeURIComponent(query)}`);
+            if (!response.ok) {
+                throw new Error(`Network response was not ok: ${response.statusText}`);
+            }
+            return await response.json();
+        } catch (error) {
+            console.error('Failed to fetch search results:', error);
+            alert('全局搜索失败，请检查服务器连接。');
+            return null;
+        }
+    }
+
     // --- Rendering ---
     function renderFiles(files) {
         fileContainer.innerHTML = '';
-        // allFiles = files; // Bug fix: Removed this line. Caching is now handled in navigateTo.
-
         if (files.length === 0) {
+            // This part is now primarily for an empty directory, not search results.
             fileContainer.innerHTML = '<p>这个文件夹是空的</p>';
             return;
         }
-
         files.forEach(file => {
             const fileItem = document.createElement('div');
             fileItem.className = 'file-item';
             fileItem.dataset.name = file.name;
             fileItem.dataset.type = file.type;
-
             const iconClass = file.type === 'directory' ? 'icon-directory' : 'icon-file';
             const fileSize = file.type === 'file' ? formatBytes(file.size) : '';
-
             fileItem.innerHTML = `
                 <div class="file-icon ${iconClass}"></div>
                 <div class="file-name">${file.name}</div>
                 <div class="file-info">${fileSize}</div>
             `;
-
             fileContainer.appendChild(fileItem);
         });
     }
@@ -65,20 +77,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderBreadcrumb(path) {
         breadcrumb.innerHTML = '';
         const parts = path.split('/').filter(p => p);
-        
         const rootLink = document.createElement('a');
         rootLink.href = '#';
         rootLink.textContent = '主目录';
         rootLink.dataset.path = '';
         breadcrumb.appendChild(rootLink);
-
         let currentCrumbPath = '';
         parts.forEach(part => {
             currentCrumbPath += `/${part}`;
             const separator = document.createElement('span');
             separator.textContent = '/';
             breadcrumb.appendChild(separator);
-
             const partLink = document.createElement('a');
             partLink.href = '#';
             partLink.textContent = part;
@@ -91,24 +100,21 @@ document.addEventListener('DOMContentLoaded', () => {
     async function navigateTo(path) {
         currentPath = path;
         const files = await fetchFiles(path);
-        allFiles = files; // Bug fix: Cache the full list of files for searching here.
+        allFiles = files;
         renderFiles(files);
         renderBreadcrumb(path);
-        searchBox.value = ''; // Clear search on navigation
+        searchBox.value = '';
     }
 
     fileContainer.addEventListener('click', (e) => {
         const target = e.target.closest('.file-item');
         if (!target) return;
-
         const type = target.dataset.type;
         const name = target.dataset.name;
-
         if (type === 'directory') {
             const newPath = currentPath ? `${currentPath}/${name}` : name;
             navigateTo(newPath);
         } else {
-            // Handle file click (e.g., download)
             const filePath = currentPath ? `${currentPath}/${name}` : name;
             window.open(`/${encodeURIComponent(filePath)}`, '_blank');
         }
@@ -118,16 +124,92 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         const target = e.target.closest('a');
         if (!target) return;
-        
         navigateTo(target.dataset.path);
     });
 
     searchBox.addEventListener('input', () => {
-        const searchTerm = searchBox.value.toLowerCase();
+        const searchTerm = searchBox.value.toLowerCase().trim();
+        if (!searchTerm) {
+            renderFiles(allFiles);
+            return;
+        }
         const filteredFiles = allFiles.filter(file => file.name.toLowerCase().includes(searchTerm));
-        renderFiles(filteredFiles);
+        if (filteredFiles.length === 0) {
+            fileContainer.innerHTML = `<p>在当前目录未找到“${searchBox.value}”</p>`;
+        } else {
+            renderFiles(filteredFiles);
+        }
     });
 
+    // --- Global Search Logic ---
+    globalSearchBtn.addEventListener('click', async () => {
+        const query = searchBox.value.trim();
+        if (!query) {
+            alert('请输入搜索关键词。');
+            return;
+        }
+        
+        searchModal.style.display = 'flex';
+        searchResultsContainer.innerHTML = '<div class="loader"></div>';
+
+        const results = await fetchGlobalSearch(query);
+
+        if (results) {
+            renderSearchResults(results, query);
+        } else {
+            searchResultsContainer.innerHTML = '<p>搜索时发生错误。</p>';
+        }
+    });
+
+    function renderSearchResults(results, query) {
+        searchResultsContainer.innerHTML = '';
+        if (results.length === 0) {
+            searchResultsContainer.innerHTML = `<p>在整个云盘中未找到与“${query}”匹配的文件或内容。</p>`;
+            return;
+        }
+
+        const queryRegex = new RegExp(`(${query.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
+
+        results.forEach(result => {
+            const item = document.createElement('div');
+            item.className = 'search-result-item';
+            item.dataset.path = result.path.replace(/^\\|^igurative/, ''); // Normalize path
+            item.dataset.name = result.name;
+
+            const highlightedName = result.name.replace(queryRegex, '<strong>$1</strong>');
+            const highlightedSnippet = result.snippet ? result.snippet.replace(queryRegex, '<strong>$1</strong>') : '';
+
+            item.innerHTML = `
+                <div class="file-icon icon-file"></div>
+                <div class="search-result-details">
+                    <div class="search-result-name">${highlightedName}</div>
+                    <div class="search-result-path">${result.path || '/'}</div>
+                    ${result.snippet ? `<div class="search-result-snippet">${highlightedSnippet}</div>` : ''}
+                </div>
+            `;
+            searchResultsContainer.appendChild(item);
+        });
+    }
+
+    searchResultsContainer.addEventListener('click', (e) => {
+        const target = e.target.closest('.search-result-item');
+        if (!target) return;
+
+        const path = target.dataset.path;
+        closeSearchModal();
+        navigateTo(path);
+    });
+
+    function closeSearchModal() {
+        searchModal.style.display = 'none';
+    }
+
+    modalCloseBtn.addEventListener('click', closeSearchModal);
+    searchModal.addEventListener('click', (e) => {
+        if (e.target === searchModal) {
+            closeSearchModal();
+        }
+    });
 
     // --- Utility Functions ---
     function formatBytes(bytes, decimals = 2) {
@@ -159,7 +241,6 @@ document.addEventListener('dragover', (e) => {
 document.addEventListener('dragleave', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    // Add a small delay to prevent flickering when moving over child elements
     setTimeout(() => {
         document.body.classList.remove('dragging');
     }, 100);
@@ -169,7 +250,6 @@ document.addEventListener('drop', (e) => {
     e.preventDefault();
     e.stopPropagation();
     document.body.classList.remove('dragging');
-
     const files = e.dataTransfer.files;
     if (files.length > 0) {
         uploadFiles(files);
@@ -193,30 +273,22 @@ fileInput.addEventListener('change', () => {
 
 // --- Upload Logic ---
 async function uploadFiles(files) {
-    // Get current path from the breadcrumb's last element or default to root
     const breadcrumbLinks = document.querySelectorAll('#breadcrumb a');
     const currentPath = breadcrumbLinks.length > 0 ? breadcrumbLinks[breadcrumbLinks.length - 1].dataset.path : '';
-
     const formData = new FormData();
     formData.append('path', currentPath);
     for (const file of files) {
         formData.append('files', file);
     }
-
     try {
         const response = await fetch('/api/files/upload', {
             method: 'POST',
             body: formData
-            // Headers are not needed; the browser sets multipart/form-data with the boundary
         });
-
         if (response.ok) {
             alert('文件上传成功！');
-            // Refresh the file list
             const breadcrumbLinks = document.querySelectorAll('#breadcrumb a');
             const currentPath = breadcrumbLinks.length > 0 ? breadcrumbLinks[breadcrumbLinks.length - 1].dataset.path : '';
-            // This is a bit of a hack to re-trigger navigation. A more robust solution
-            // might involve a dedicated refresh function.
             document.querySelector(`#breadcrumb a[data-path="${currentPath}"]`).click();
         } else {
             const errorData = await response.json();

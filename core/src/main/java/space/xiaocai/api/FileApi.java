@@ -1,5 +1,6 @@
 package space.xiaocai.api;
 
+import space.xiaocai.annotations.Async;
 import space.xiaocai.annotations.RequestMapper;
 import space.xiaocai.annotations.RequestPart;
 import space.xiaocai.annotations.RequestQuery;
@@ -38,4 +39,13 @@ public interface FileApi {
      */
     @RequestMapper(value = "/api/files/upload", method = Enums.RequestMethod.POST)
     FileUploadResult uploadFiles(@Nonnull @RequestPart Map<String, Object> multipartData);
+
+    /**
+     * 全局搜索文件
+     * @param query 搜索关键词
+     * @return 搜索结果列表
+     */
+    //@Async
+    @RequestMapper(value = "/api/files/search", method = Enums.RequestMethod.GET)
+    List<FileInfo> searchFiles(@RequestQuery String query);
 }
