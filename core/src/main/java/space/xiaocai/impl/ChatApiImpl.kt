@@ -83,7 +83,7 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
         val appConfig = AppConfig.getInstance()
         val url = appConfig.chatUrl
 
-        val proxyRequest = ChatRealRequest.newBuilder().model(chatRealRequest!!.model())
+        val proxyRequest = ChatRealRequest.newBuilder().model(chatRealRequest.model())
             .messages(chatRealRequest.messages())
             .stream(true)
             .build();
@@ -595,5 +595,72 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             )
         }
 
+    }
+
+    override fun proxyChatCompletions(body: String, context: ChannelHandlerContext): ChatResponse {
+        val apiKey = "123456" // 您可以在这里修改您的 API Key
+        val url = "http://127.0.0.1:5345/models/gemini-2.5-pro:streamGenerateContent?alt=sse"
+
+        val mediaType = "application/json; charset=utf-8".toMediaType()
+        val requestBody = body.toRequestBody(mediaType)
+
+        val request = Request.Builder()
+            .url(url)
+            .post(requestBody)
+            .header("Content-Type", "application/json")
+            .header("X-goog-api-key", apiKey)
+            .build()
+
+        proxyClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                LogUtil.logError("Gemini proxy request failed: $e")
+                val errorResponse = DefaultFullHttpResponse(
+                    HttpVersion.HTTP_1_1,
+                    HttpResponseStatus.INTERNAL_SERVER_ERROR,
+                    Unpooled.copiedBuffer("Proxy request failed: ${e.message}", Charset.defaultCharset())
+                )
+                context.writeAndFlush(errorResponse).addListener(ChannelFutureListener.CLOSE)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (!response.isSuccessful) {
+                    LogUtil.logError("Gemini proxy request got non-successful response: ${response.code}")
+                    val errorResponse = DefaultFullHttpResponse(
+                        HttpVersion.HTTP_1_1,
+                        HttpResponseStatus.valueOf(response.code),
+                        Unpooled.copiedBuffer("Upstream server error", Charset.defaultCharset())
+                    )
+                    context.writeAndFlush(errorResponse).addListener(ChannelFutureListener.CLOSE)
+                    return
+                }
+
+                // 1. 发送初始的 HTTP 响应头
+                val httpResponse: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+                httpResponse.headers().set(HttpHeaderNames.CONTENT_TYPE, "text/event-stream; charset=UTF-8")
+                httpResponse.headers().set(HttpHeaderNames.TRANSFER_ENCODING, HttpHeaderValues.CHUNKED)
+                context.write(httpResponse)
+
+                // 2. 将响应体作为数据流转发
+                val inputStream = response.body?.byteStream()
+                if (inputStream != null) {
+                    context.writeAndFlush(ChunkedStream(inputStream)).addListener { future ->
+                        if (future.isSuccess) {
+                            LogUtil.logInfo("Successfully streamed response to client.")
+                            // 3. 发送一个空的结束块来优雅地关闭 chunked 响应
+                            context.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT)
+                                .addListener(ChannelFutureListener.CLOSE)
+                        } else {
+                            LogUtil.logError("Stream to client failed.", future.cause())
+                            context.close()
+                        }
+                    }
+                } else {
+                    // 如果没有响应体，也需要发送结束块
+                    context.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT)
+                        .addListener(ChannelFutureListener.CLOSE)
+                }
+            }
+        })
+        return ChatResponse.EMPTY // 返回 null 表示我们自己处理了响应
     }
 }

@@ -1,13 +1,17 @@
-
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>笨笨猪🐷</title>
     <link rel="stylesheet" type="text/css" href="styles.css">
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/highlight.js"></script>
+    <script src="./marked.min.js"></script>
+    <script src="./highlight.js"></script>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" href="./icon.png" type="image/png">
 </head>
+
 <body>
 <div id="main-container">
     <div id="question-count"></div>
@@ -21,17 +25,50 @@
 </div>
 
 <script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/ai/service-worker.js')
+            .then(registration => {
+                console.log('Service Worker registered with scope:', registration.scope);
+            })
+            .catch(error => {
+                console.error('Service Worker registration failed:', error);
+            });
+    }
     // 等待页面加载完成后执行代码
-    document.addEventListener("DOMContentLoaded", function() {
+    document.addEventListener("DOMContentLoaded", function () {
         // 获取Markdown文本
-        var markdownText = "我是小菜 AI 助手，你可以叫我小菜。我可以帮助你回答问题、提供建议。请随时提出问题或分享你想讨论的内容,我会尽力回答你的问题或提供信息。\n\n 例如可以在包括但不限于以下场景帮助你: \n\n1. **回答问题：** 你可以提出关于各种主题的问题，我会尽力提供有关信息。\n\n2. **写作辅助：** 如果你需要帮助写文章、作文、邮件等，我可以提供创意、建议和文字编辑。\n\n3. **学科知识：** 我可以提供一般性的科学、历史、文学等方面的知识。\n\n4. **语言翻译：** 我可以进行基本的语言翻译，尽管可能不如专业的翻译服务准确。\n\n5. **编程帮助：** 对于编程问题，我可以提供一些建议和代码片段，帮助你理解和解决问题。\n\n6. **日常娱乐：** 如果你需要一些轻松的娱乐，我可以编写笑话、故事或者与你进行对话。 \n\n  提问的技巧可以帮助你更容易获得准确、详细的回答。以下是一些建议：\n\n1. **清晰明了的表达：** 尽量以清晰、简明的方式表达你的问题或需求。避免使用模糊或复杂的语句，这有助于小菜更好地理解你的问题。\n\n2. **具体问题：** 提出具体的问题，而不仅仅是一般性的主题。当问题具体时，小菜更容易产生有针对性的回答。\n\n3. **上下文信息：** 提供问题的上下文信息，这有助于小菜更好地理解问题并提供更有深度的回答。\n\n4. **明确需求：** 如果你有特定的需求或期望，明确地表达出来。例如，“我想了解关于XXX的基本概念”或“请给我提供有关YYY的实际例子”。\n\n5. **尝试不同表达方式：** 如果小菜的回答不符合你的期望，可以尝试用不同的方式提问或提供更多信息，以便更好地引导小菜理解你的需求。\n\n6. **反馈：** 小菜的回答是基于先前的上下文和模型训练的知识。如果小菜的回答不准确或不满足你的需求，可以向它提供反馈，这有助于更好地调整和改进回答。\n\n7. **实验和迭代：** 如果一次提问没有得到理想的回答，可以通过多次迭代尝试，逐步改进问题的表达方式，直到获得满意的回答。\n\n  <hr>"
+        var markdownText = "我是小菜 AI 助手，你可以叫我小菜。我可以帮助你回答问题、提供建议。请随时提出问题或分享你想讨论的内容,我会尽力回答你的问题或提供信息。\n\n 例如可以在包括但不限于以下场景帮助你: \n\n1. **回答问题：** 你可以提出关于各种主题的问题，我会尽力提供有关信息。\n\n2. **写作辅助：** 如果你需要帮助写文章、作文、邮件等，我可以提供创意、建议和文字编辑。\n\n3. **学科知识：** 我可以提供一般性的科学、历史、文学等方面的知识。\n\n4. **语言翻译：** 我可以进行基本的语言翻译，尽管可能不如专业的翻译服务准确。\n\n5. **编程帮助：** 对于编程问题，我可以提供一些建议和代码片段，帮助你理解和解决问题。\n\n6. **日常娱乐：** 如果你需要一些轻松的娱乐，我可以编写笑话、故事或者与你进行对话。 \n\n  提问的技巧可以帮助你更容易获得准确、详细的回答。以下是一些建议：\n\n1. **清晰明了的表达：** 尽量以清晰、简明的方式表达你的问题或需求。避免使用模糊或复杂的语句，这有助于小菜更好地理解你的问题。\n\n2. **具体问题：** 提出具体的问题，而不仅仅是一般性的主题。当问题具体时，小菜更容易产生有针对性的回答。\n\n3. **上下文信息：** 提供问题的上下文信息，这有助于小菜更好地理解问题并提供更有深度的回答。\n\n4. **明确需求：** 如果你有特定的需求或期望，明确地表达出来。例如，“我想了解关于XXX的基本概念”或“请给我提供有关YYY的实际例子”。\n\n5. **尝试不同表达方式：** 如果小菜的回答不符合你的期望，可以尝试用不同的方式提问或提供更多信息，以便更好地引导小菜理解你的需求。\n\n6. **反馈：** 小菜的回答是基于先前的上下文和模型训练的知识。如果小菜的回答不准确或不满足你的需求，可以向它提供反馈，这有助于更好地调整和改进回答。\n\n7. **实验和迭代：** 如果一次提问没有得到理想的回答，可以通过多次迭代尝试，逐步改进问题的表达方式，直到获得满意的回答。\n\n"
         var html = marked.marked(markdownText);
         // 使用字符串替换方法将 class="language-java" 替换为 class="java hljs"
         var replacedText = html.replace('class="language-java"', 'class="language-java hljs"');
         var container = document.getElementById("markdown-container");
         container.innerHTML = replacedText;
+
+        //clearHisMessages();
     });
-    document.addEventListener("DOMContentLoaded", function() {
+
+    function clearHisMessages() {
+        var url = 'https://xiaocai.space/rest/api/v1/clearChats';
+        var data = {};
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(function (data) {
+                console.log('请求成功', data);
+            })
+            .catch(function (error) {
+                console.log('请求失败', error);
+            });
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
         var inputContainer = document.getElementById("input-container");
         var scrollThreshold = 150; // 滚动距离阈值，根据需要调整
         var isFixed = false; // 标志表示是否已经固定定位
@@ -42,7 +79,7 @@
         var initialInputContainerHeight = inputContainer.clientHeight;
 
         // 监听页面滚动事件
-        window.addEventListener("scroll", function() {
+        window.addEventListener("scroll", function () {
             if (window.scrollY >= scrollThreshold && !isFixed) {
                 inputContainer.classList.add("fixed"); // 添加固定定位样式
                 isFixed = true; // 设置标志为已固定
@@ -53,7 +90,7 @@
 
             if (isFixed) {
                 // 当 input-container 固定定位时，设置占位符的高度为初始高度
-                inputContainerPlaceholder.style.height = (initialInputContainerHeight+ 20) + "px";
+                inputContainerPlaceholder.style.height = (initialInputContainerHeight + 20) + "px";
             } else {
                 // 如果 input-container 不是固定定位，则将占位符的高度设置为0
                 inputContainerPlaceholder.style.height = "0";
@@ -66,22 +103,24 @@
         var questionCount = 0; // 记录用户提问次数
 
         // 监听输入框的键盘按下事件
-        inputField.addEventListener("keydown", function(event) {
+        inputField.addEventListener("keydown", function (event) {
             if (event.key === "Enter" && event.ctrlKey) {
                 event.preventDefault(); // 阻止默认的 Enter 键行为（如换行）
                 submitButton.click(); // 模拟点击提交按钮
             }
         });
 
-        submitButton.addEventListener("click", function() {
-            // 按钮进入加载状态
-            submitButton.disabled = true;
-            submitButton.innerHTML = "小菜思考中, 请稍后...";
+        let duration;
 
-            var inputValue = inputField.value;
-            var url = 'https://xiaocai.space/rest/api/v1/chat/completions';
-            var data = {
-                content: inputValue
+        // Fetch Chat Completion function
+        function fetchChatCompletion(prompt, turnId) {
+            const startTime = new Date();
+            const url = 'https://xiaocai.space/rest/api/v6/chat/completions';
+
+            const requestData = {
+                "contents": [
+                    { "parts": [ { "text": prompt } ] }
+                ]
             };
 
             fetch(url, {
@@ -89,53 +128,117 @@
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify(data)
-            })
-            .then(function(response) {
-                // 处理响应
-                return response.json();
-            })
-            .then(function(data) {
-                // 处理返回的数据
-                console.log(data);
-                var content = data.content;
-                // 将用户输入作为标题插入Markdown
-                var markdownText = "### 问：" + inputValue + "\n\n" +"*思考耗时 "+ data.thinkTime +" 秒.* \n\n " + "**答:** "+content;
+                body: JSON.stringify(requestData)
+            }).then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let accumulatedText = "";
+                const endTime = new Date();
+                duration = (endTime - startTime) / 1000;
 
-                // 将新的Markdown内容追加到现有内容中
-                markdownContainer.innerHTML += marked.marked(markdownText);
-                markdownContainer.innerHTML += "<hr>"; // 添加水平分割线以区分不同提问
+                function read() {
+                    return reader.read().then(({ done, value }) => {
+                        if (done) {
+                            console.log("Stream finished.");
+                            return;
+                        }
 
-                console.log(markdownContainer.innerHTML);
+                        const chunk = decoder.decode(value, { stream: true });
+                        const lines = chunk.split('\n');
 
-                // 滚动到底部以查看最新内容
-                // requestAnimationFrame(function() {
-                //     markdownContainer.scrollTop = markdownContainer.scrollHeight;
-                // });
+                        lines.forEach(line => {
+                            if (line.startsWith('data:')) {
+                                const jsonString = line.substring(5).trim();
+                                if (jsonString) {
+                                    try {
+                                        const data = JSON.parse(jsonString);
+                                        let textPart = "";
+                                        let isFinished = false;
 
-                // 滚动到浏览器底部
-                window.scrollTo(0, document.body.scrollHeight);
+                                        if (data.candidates && data.candidates[0]) {
+                                            if (data.candidates[0].content && data.candidates[0].content.parts[0]) {
+                                                textPart = data.candidates[0].content.parts[0].text || "";
+                                            }
+                                            if (data.candidates[0].finishReason === "STOP") {
+                                                isFinished = true;
+                                            }
+                                        }
+                                        
+                                        accumulatedText += textPart;
+                                        updateMd(prompt, accumulatedText, turnId, isFinished);
 
-                // 更新提问次数
-                questionCount++;
-                inputField.value = ""
-
-
-                // 按钮重置为原始状态
-                submitButton.disabled = false;
-                submitButton.innerHTML = "小菜三千问";
-                // getTodyCount();
-            })
-            .catch(function(error) {
-                // 处理错误
-                console.error(error);
-
-                // 按钮重置为原始状态
-                submitButton.disabled = false;
-                submitButton.innerHTML = "小菜三千问";
+                                    } catch (error) {
+                                        console.error('JSON parsing error:', error, 'on line:', jsonString);
+                                    }
+                                }
+                            }
+                        });
+                        return read();
+                    });
+                }
+                return read();
+            }).catch(error => {
+                console.error('Fetch failed:', error);
+                handleError(error);
             });
+        }
+
+        // Update Markdown content function
+        function updateMd(prompt, text, turnId, complete) {
+            let turnContainer = document.getElementById(turnId);
+
+            // If the container for this turn doesn't exist, create it.
+            if (!turnContainer) {
+                turnContainer = document.createElement('div');
+                turnContainer.id = turnId;
+                markdownContainer.appendChild(turnContainer);
+            }
+
+            const markdownText = `
+
+ ### 问：${prompt}
+
+*思考耗时 ${duration} 秒.* 
+
+ **答:** ${text}`;
+            turnContainer.innerHTML = marked.marked(markdownText);
+
+            if (complete) {
+                // Reset input and button only on completion
+                inputField.value = "";
+                submitButton.disabled = false;
+                submitButton.innerHTML = "小菜三千问";
+            }
+
+            // Always scroll to the bottom
+            window.scrollTo(0, document.body.scrollHeight);
+        }
+
+        // Handle Error function
+        function handleError(error) {
+            console.error(error);
+            submitButton.disabled = false;
+            submitButton.innerHTML = "服务器内部错误，请重试";
+        }
+
+        // Submit button click event
+        submitButton.addEventListener("click", function () {
+            const prompt = inputField.value.trim();
+            if (!prompt) return;
+
+            submitButton.disabled = true;
+            submitButton.innerHTML = "小菜思考中, 请稍后...";
+
+            // Generate a unique ID for this conversation turn
+            const turnId = `turn-${Date.now()}`;
+
+            fetchChatCompletion(prompt, turnId);
         });
     });
 </script>
 </body>
+
 </html>

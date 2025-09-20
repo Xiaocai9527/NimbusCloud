@@ -40,7 +40,7 @@ public interface ChatApi {
     @Async
     @RequestMapper(value = "/rest/api/v4/chat/completions", method = Enums.RequestMethod.GET)
     ChatResponse chatStreamDiscord(@Nonnull @RequestQuery String prompt,
-            @Nonnull @RequestContext ChannelHandlerContext context);
+                                   @Nonnull @RequestContext ChannelHandlerContext context);
 
     @Async
     @RequestMapper(value = "/rest/api/v5/chat/completions", method = Enums.RequestMethod.POST)
@@ -69,4 +69,8 @@ public interface ChatApi {
 
     @RequestMapper(value = "/rest/api/v1/historyChatList")
     List<ChatResponse> getChatListHistory();
+
+    @Async
+    @RequestMapper(value = "/rest/api/v6/chat/completions", method = Enums.RequestMethod.POST)
+    ChatResponse proxyChatCompletions(@Nonnull @RequestBody String body, @Nonnull @RequestContext ChannelHandlerContext context);
 }
