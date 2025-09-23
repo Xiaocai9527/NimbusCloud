@@ -607,16 +607,43 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
     override fun proxyChatCompletions(body: String, context: ChannelHandlerContext): ChatResponse {
         val apiKey = "123456" // 您可以在这里修改您的 API Key
-        val url = "http://127.0.0.1:5345/models/gemini-2.5-pro:streamGenerateContent?alt=sse"
+        val url = "http://127.0.0.1:5345/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=$apiKey"
 
         val mediaType = "application/json; charset=utf-8".toMediaType()
-        val requestBody = body.toRequestBody(mediaType)
+
+        // 动态构建请求体
+        val requestData = mapOf(
+            "contents" to listOf(
+                mapOf(
+                    "role" to "user",
+                    "parts" to listOf(
+                        mapOf(
+                            "text" to body
+                        )
+                    )
+                )
+            ),
+            "generationConfig" to mapOf(
+                "temperature" to 0.7,
+                "maxOutputTokens" to 40960,
+                "thinkingConfig" to mapOf(
+                    "includeThoughts" to true
+                )
+            ),
+            "tools" to listOf(
+                mapOf(
+                    "google_search" to emptyMap<String, Any>()
+                )
+            )
+        )
+        val jsonBody = gson.toJson(requestData)
+        val requestBody = jsonBody.toRequestBody(mediaType)
 
         val request = Request.Builder()
             .url(url)
             .post(requestBody)
             .header("Content-Type", "application/json")
-            .header("X-goog-api-key", apiKey)
+            .header("Accept", "text/event-stream")
             .build()
 
         proxyClient.newCall(request).enqueue(object : Callback {

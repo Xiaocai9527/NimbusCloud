@@ -110,76 +110,108 @@
             }
         });
 
-        let duration;
+        let eventSource; // 将 eventSource 提升到外部作用域
 
         // Fetch Chat Completion function
         function fetchChatCompletion(prompt, turnId) {
             const startTime = new Date();
+            // 注意：EventSource 不支持发送复杂的请求体或自定义头。
+            // 我们将请求参数编码到 URL 中。后端需要能处理 GET 请求或从 URL query 中解析。
+            // 这是一个简化的例子，实际场景可能需要调整后端。
+            // 为了保持与您现有后端的兼容性，我们仍然使用 POST，但通过一个代理或调整服务器来支持。
+            // 这里的 URL 假设服务器能直接处理 POST 请求并返回 SSE 流。
             const url = 'https://xiaocai.space/rest/api/v6/chat/completions';
 
-            const requestData = {
-                "contents": [
-                    { "parts": [ { "text": prompt } ] }
-                ]
-            };
+            let accumulatedText = "";
+            const endTime = new Date();
+            duration = (endTime - startTime) / 1000;
 
+            // 使用 fetch 发送初始请求
             fetch(url, {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'text/plain'
                 },
-                body: JSON.stringify(requestData)
+                body: prompt
             }).then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
-                let accumulatedText = "";
-                const endTime = new Date();
-                duration = (endTime - startTime) / 1000;
+                let dataBuffer = '';
 
-                function read() {
-                    return reader.read().then(({ done, value }) => {
-                        if (done) {
-                            console.log("Stream finished.");
-                            return;
-                        }
+                function processText({ done, value }) {
+                    if (done) {
+                        console.log("Stream complete");
+                        // Process any remaining data in the buffer
+                        if (dataBuffer.startsWith('data:')) {
+                            const jsonString = dataBuffer.substring(5).trim();
+                            if (jsonString) {
+                                try {
+                                    const data = JSON.parse(jsonString);
+                                    let textPart = "";
+                                    let isFinished = false;
 
-                        const chunk = decoder.decode(value, { stream: true });
-                        const lines = chunk.split('\n');
-
-                        lines.forEach(line => {
-                            if (line.startsWith('data:')) {
-                                const jsonString = line.substring(5).trim();
-                                if (jsonString) {
-                                    try {
-                                        const data = JSON.parse(jsonString);
-                                        let textPart = "";
-                                        let isFinished = false;
-
-                                        if (data.candidates && data.candidates[0]) {
-                                            if (data.candidates[0].content && data.candidates[0].content.parts[0]) {
-                                                textPart = data.candidates[0].content.parts[0].text || "";
-                                            }
-                                            if (data.candidates[0].finishReason === "STOP") {
-                                                isFinished = true;
-                                            }
+                                    if (data.candidates && data.candidates[0]) {
+                                        if (data.candidates[0].content && data.candidates[0].content.parts[0]) {
+                                            textPart = data.candidates[0].content.parts[0].text || "";
                                         }
-                                        
-                                        accumulatedText += textPart;
-                                        updateMd(prompt, accumulatedText, turnId, isFinished);
-
-                                    } catch (error) {
-                                        console.error('JSON parsing error:', error, 'on line:', jsonString);
+                                        if (data.candidates[0].finishReason === "STOP") {
+                                            isFinished = true;
+                                        }
                                     }
+                                    
+                                    accumulatedText += textPart;
+                                    updateMd(prompt, accumulatedText, turnId, isFinished);
+                                } catch (error) {
+                                    console.error('JSON parsing error:', error, 'on line:', jsonString);
                                 }
                             }
-                        });
-                        return read();
+                        }
+                        updateMd(prompt, accumulatedText, turnId, true); // The final, definitive update
+                        return;
+                    }
+
+                    dataBuffer += decoder.decode(value, { stream: true });
+                    const lines = dataBuffer.split('\n');
+                    
+                    dataBuffer = lines.pop() || '';
+
+                    lines.forEach(line => {
+                        if (line.startsWith('data:')) {
+                            const jsonString = line.substring(5).trim();
+                            if (jsonString) {
+                                try {
+                                    const data = JSON.parse(jsonString);
+                                    let textPart = "";
+                                    let isFinished = false;
+
+                                    if (data.candidates && data.candidates[0]) {
+                                        if (data.candidates[0].content && data.candidates[0].content.parts[0]) {
+                                            textPart = data.candidates[0].content.parts[0].text || "";
+                                        }
+                                        if (data.candidates[0].finishReason === "STOP") {
+                                            isFinished = true;
+                                        }
+                                    }
+                                    
+                                    accumulatedText += textPart;
+                                    // Continuously update the UI with each part
+                                    updateMd(prompt, accumulatedText, turnId, isFinished);
+
+                                } catch (error) {
+                                    console.error('JSON parsing error:', error, 'on line:', jsonString);
+                                }
+                            }
+                        }
                     });
+                    
+                    reader.read().then(processText);
                 }
-                return read();
+
+                reader.read().then(processText);
+
             }).catch(error => {
                 console.error('Fetch failed:', error);
                 handleError(error);
