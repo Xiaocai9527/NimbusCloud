@@ -38,7 +38,7 @@ public class Main {
 
     // you should return your file root path
     public static String getPath() {
-        String path = "/media/xiaokun/Elements2";
+        String path = "/media/xiaokun/Elements";
         String osName = System.getProperty("os.name").toLowerCase();
         if (osName.contains("win")) {
             LogUtil.logInfo("win");

@@ -18,19 +18,12 @@ test {
 
 mainClassName = 'Main'
 
-task start(type: Exec, dependsOn: 'clean') {
+task start(type: Exec) {
     workingDir '.'
     commandLine './gradlew', 'run'
     ignoreExitValue true
     standardOutput = System.out // 输出标准输出
     errorOutput = System.err // 输出错误输出
-
-    doLast {
-        println "Java process ID: ${execResult.processHandle.pid()}"
-
-        // 当执行该任务时，使用 `stopProcess()` 方法终止 Java 进程
-        execResult.processHandle.destroy()
-    }
 }
 
 task stop(type: Exec) {
