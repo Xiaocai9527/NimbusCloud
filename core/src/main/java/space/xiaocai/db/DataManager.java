@@ -56,7 +56,8 @@ public class DataManager {
                     "id INT AUTO_INCREMENT PRIMARY KEY," +
                     "title TEXT," +
                     "content TEXT," +
-                    "date DATE" +
+                    "date DATE," +
+                    "ipAddress VARCHAR(255)" +
                     ")";
             statement.executeUpdate(sql);
 

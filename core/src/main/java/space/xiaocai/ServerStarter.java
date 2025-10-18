@@ -71,7 +71,7 @@ public class ServerStarter {
         gson = new GsonBuilder()
                 .registerTypeAdapterFactory(GenerateTypeAdapter.FACTORY)
                 .create();
-        router = new Router(gson);
+        router = new Router(gson, dataManager);
         router.register(new ChatApiImpl(gson, dataManager));
         router.register(new MediaApiImpl(gson));
         router.register(new FileApiImpl(gson));

@@ -17,6 +17,7 @@ public class Enums {
         REQUEST_CONTEXT,
         // for netty request self
         REQUEST_SELF,
+        IP_ADDRESS
     }
 
 }

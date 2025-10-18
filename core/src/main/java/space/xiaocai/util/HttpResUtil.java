@@ -10,6 +10,7 @@ import io.netty.util.CharsetUtil;
 
 import javax.annotation.Nonnull;
 import java.io.File;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -80,5 +81,37 @@ public class HttpResUtil {
         HttpResponse response = new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.INTERNAL_SERVER_ERROR);
         response.headers().set(HttpHeaderNames.SERVER, SERVER_NAME);
         ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
+    }
+
+    public static String getIpAddressFromChannel(ChannelHandlerContext ctx) {
+        InetSocketAddress socketAddress = (InetSocketAddress) ctx.channel().remoteAddress();
+        return socketAddress.getAddress().getHostAddress();
+    }
+
+    public static String getIpAddressFromChannel(HttpHeaders headers, ChannelHandlerContext ctx) {
+        if (headers != null && headers.contains("X-Real-IP")) {
+            return headers.get("X-Real-IP");
+        }
+        if (ctx != null) {
+            return getIpAddressFromChannel(ctx);
+        }
+        return "Unknown";
+    }
+
+    public static FullHttpResponse getResponse(String message) {
+        ByteBuf content = Unpooled.copiedBuffer(message, CharsetUtil.UTF_8);
+        FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, content);
+        response.headers().set(HttpHeaderNames.CONTENT_TYPE, "text/plain; charset=UTF-8");
+        response.headers().set(HttpHeaderNames.CONTENT_LENGTH, content.readableBytes());
+        return response;
+    }
+
+    public static HttpContent getSSEData(String data) {
+        ByteBuf buffer = Unpooled.copiedBuffer(data + "\n\n", StandardCharsets.UTF_8);
+        return new DefaultHttpContent(buffer);
+    }
+
+    public static LastHttpContent getSSEEnd() {
+        return LastHttpContent.EMPTY_LAST_CONTENT;
     }
 }

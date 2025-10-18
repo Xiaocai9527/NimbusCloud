@@ -8,25 +8,31 @@ import io.netty.handler.codec.http.multipart.*
 import io.netty.util.CharsetUtil
 import org.apache.commons.math3.util.Pair
 import space.xiaocai.annotations.*
+import space.xiaocai.api.ChatApi
 import space.xiaocai.api.Enums
 import space.xiaocai.api.RequestParamParser
-import space.xiaocai.impl.AsyncRequestParser
-import space.xiaocai.impl.RequestWithIpParser
-import space.xiaocai.impl.SimpleRequestParser
+import space.xiaocai.db.DataManager
+import space.xiaocai.impl.*
 import space.xiaocai.util.Const
 import space.xiaocai.util.HttpResUtil
 import space.xiaocai.util.LogUtil
 import java.lang.reflect.InvocationTargetException
 import java.net.URI
 
-class Router(private val gson: Gson) {
+class Router(private val gson: Gson, private val dataManager: DataManager) {
 
     private val methodMap = HashMap<String, Map<Enums.RequestMethod, MethodValue>>()
 
     fun register(api: Any) {
-        val genericInterfaces = api.javaClass.genericInterfaces
+        val instance = if (api is ChatApi) {
+            ChatApiImpl(gson, dataManager)
+        } else {
+            api
+        }
+
+        val genericInterfaces = instance.javaClass.genericInterfaces
         if (genericInterfaces.isEmpty()) {
-            LogUtil.logError("api:${api} not implements interface")
+            LogUtil.logError("api:${instance} not implements interface")
             return
         }
 
@@ -56,11 +62,13 @@ class Router(private val gson: Gson) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_CONTEXT, parameter.type))
                     } else if (parameter.isAnnotationPresent(RequestSelf::class.java)) {
                         paramTypes.add(Pair.create(Enums.RequestParams.REQUEST_SELF, parameter.type))
+                    } else if (parameter.isAnnotationPresent(IPAddress::class.java)) {
+                        paramTypes.add(Pair.create(Enums.RequestParams.IP_ADDRESS, parameter.type))
                     }
                     LogUtil.logInfo("annotation method:${annotation.method}")
                 }
 
-                methodValueMap[annotation.method] = MethodValue.create(method, api, paramTypes)
+                methodValueMap[annotation.method] = MethodValue.create(method, instance, paramTypes)
                 val requestMethod = annotation.method.toString()
                 LogUtil.logInfo("requestMethod:$requestMethod")
 
@@ -121,7 +129,7 @@ class Router(private val gson: Gson) {
                             if (typeValue.isAnnotationPresent(IPAddress::class.java)) {
                                 if (methodValue.method().isAnnotationPresent(Async::class.java)) {
                                     AsyncRequestParser(gson, typeValue, getRequestIp(request), ctx)
-                                } else {
+                                 } else {
                                     RequestWithIpParser(gson, typeValue, getRequestIp(request))
                                 }
                             } else {
@@ -188,6 +196,9 @@ class Router(private val gson: Gson) {
                         params.add(HashMap<String, Any>())
                     }
                 }
+                Enums.RequestParams.IP_ADDRESS -> {
+                    params.add(getRequestIp(request))
+                }
             }
         }
 
@@ -198,7 +209,7 @@ class Router(private val gson: Gson) {
         if (request.headers().contains("X-Real-IP") || request.headers().contains("User-Agent")) {
             return "${request.headers().get("X-Real-IP")}_${request.headers().get("User-Agent")}"
         }
-        return Const.EMPTY
+        return HttpResUtil.getIpAddressFromChannel(request.headers(), null)
     }
 
     private fun parseHttpMethod(httpMethod: HttpMethod): Enums.RequestMethod {
