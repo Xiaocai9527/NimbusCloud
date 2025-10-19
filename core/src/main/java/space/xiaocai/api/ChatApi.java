@@ -10,14 +10,7 @@ import space.xiaocai.annotations.RequestBody;
 import space.xiaocai.annotations.RequestContext;
 import space.xiaocai.annotations.RequestMapper;
 import space.xiaocai.annotations.RequestQuery;
-import space.xiaocai.data.ChatClearRequest;
-import space.xiaocai.data.ChatCount;
-import space.xiaocai.data.ChatMessage;
-import space.xiaocai.data.ChatRealRequest;
-import space.xiaocai.data.ChatRealResponse;
-import space.xiaocai.data.ChatRequest;
-import space.xiaocai.data.ChatResponse;
-import space.xiaocai.data.ChatToken;
+import space.xiaocai.data.*;
 
 public interface ChatApi {
 
@@ -72,5 +65,5 @@ public interface ChatApi {
 
     @Async
     @RequestMapper(value = "/rest/api/v6/chat/completions", method = Enums.RequestMethod.POST)
-    ChatResponse proxyChatCompletions(@Nonnull @RequestBody String body, @Nonnull @RequestContext ChannelHandlerContext context);
+    ChatResponse proxyChatCompletions(@Nonnull @RequestBody GeminiChatRequest geminiChatRequest, @Nonnull @RequestContext ChannelHandlerContext context);
 }

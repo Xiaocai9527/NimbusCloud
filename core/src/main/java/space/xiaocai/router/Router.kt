@@ -122,23 +122,32 @@ class Router(private val gson: Gson, private val dataManager: DataManager) {
             when (param!!) {
                 Enums.RequestParams.REQUEST_BODY -> {
                     try {
-                        val jsonString = request.content().toString(CharsetUtil.UTF_8)
+                        val content = request.content()
+                        val jsonString = content.toString(CharsetUtil.UTF_8)
                         LogUtil.logInfo("jsonString:$jsonString")
 
-                        val paramParser: RequestParamParser<Any> =
+                        if (typeValue == String::class.java) {
+                            params.add(jsonString)
+                        } else {
+                            // Directly parse from the content buffer's reader for objects
+                            val requestObject = gson.fromJson(jsonString, typeValue)
+                            // Handle IPAddress annotation if present
                             if (typeValue.isAnnotationPresent(IPAddress::class.java)) {
-                                if (methodValue.method().isAnnotationPresent(Async::class.java)) {
-                                    AsyncRequestParser(gson, typeValue, getRequestIp(request), ctx)
-                                 } else {
-                                    RequestWithIpParser(gson, typeValue, getRequestIp(request))
-                                }
-                            } else {
-                                SimpleRequestParser<Any>(gson, typeValue)
+                                val ipField = typeValue.getDeclaredField("ipAddress")
+                                ipField.isAccessible = true
+                                ipField.set(requestObject, getRequestIp(request))
                             }
-
-                        params.add(paramParser.parse(jsonString))
+                             if (typeValue.isAnnotationPresent(RequestContext::class.java)) {
+                                val contextField = typeValue.getDeclaredField("context")
+                                contextField.isAccessible = true
+                                contextField.set(requestObject, ctx)
+                            }
+                            params.add(requestObject)
+                        }
                     } catch (e: Exception) {
                         LogUtil.logError("gson request body error:$e")
+                        // Add null to maintain parameter order in case of error
+                        params.add(null)
                     }
                 }
 

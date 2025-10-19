@@ -110,17 +110,30 @@
             }
         });
 
-        let eventSource; // 将 eventSource 提升到外部作用域
+        let conversationHistory = []; // 存储对话历史
 
         // Fetch Chat Completion function
         function fetchChatCompletion(prompt, turnId) {
             const startTime = new Date();
-            // 注意：EventSource 不支持发送复杂的请求体或自定义头。
-            // 我们将请求参数编码到 URL 中。后端需要能处理 GET 请求或从 URL query 中解析。
-            // 这是一个简化的例子，实际场景可能需要调整后端。
-            // 为了保持与您现有后端的兼容性，我们仍然使用 POST，但通过一个代理或调整服务器来支持。
-            // 这里的 URL 假设服务器能直接处理 POST 请求并返回 SSE 流。
             const url = 'https://xiaocai.space/rest/api/v6/chat/completions';
+
+            // 将当前用户消息添加到历史记录
+            conversationHistory.push({ role: 'user', content: prompt });
+
+            // 保持历史记录最多为5轮对话（10条消息）
+            if (conversationHistory.length > 11) { // 5 pairs + 1 new user message
+                conversationHistory = conversationHistory.slice(-11);
+            }
+            
+            // 构建发送到后端的请求体
+            const messages = conversationHistory.map(item => ({
+                role: item.role,
+                content: item.content
+            }));
+
+            const requestBody = {
+                messages: messages
+            };
 
             let accumulatedText = "";
             const endTime = new Date();
@@ -130,9 +143,9 @@
             fetch(url, {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'text/plain'
+                    'Content-Type': 'application/json'
                 },
-                body: prompt
+                body: JSON.stringify(requestBody)
             }).then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
@@ -144,30 +157,9 @@
                 function processText({ done, value }) {
                     if (done) {
                         console.log("Stream complete");
-                        // Process any remaining data in the buffer
-                        if (dataBuffer.startsWith('data:')) {
-                            const jsonString = dataBuffer.substring(5).trim();
-                            if (jsonString) {
-                                try {
-                                    const data = JSON.parse(jsonString);
-                                    let textPart = "";
-                                    let isFinished = false;
-
-                                    if (data.candidates && data.candidates[0]) {
-                                        if (data.candidates[0].content && data.candidates[0].content.parts[0]) {
-                                            textPart = data.candidates[0].content.parts[0].text || "";
-                                        }
-                                        if (data.candidates[0].finishReason === "STOP") {
-                                            isFinished = true;
-                                        }
-                                    }
-                                    
-                                    accumulatedText += textPart;
-                                    updateMd(prompt, accumulatedText, turnId, isFinished);
-                                } catch (error) {
-                                    console.error('JSON parsing error:', error, 'on line:', jsonString);
-                                }
-                            }
+                        // 在数据流结束时，将完整的助手回复添加到历史记录
+                        if (accumulatedText) {
+                            conversationHistory.push({ role: 'assistant', content: accumulatedText });
                         }
                         updateMd(prompt, accumulatedText, turnId, true); // The final, definitive update
                         return;
@@ -214,6 +206,8 @@
 
             }).catch(error => {
                 console.error('Fetch failed:', error);
+                // 如果请求失败，从历史记录中移除最后一条用户消息
+                conversationHistory.pop();
                 handleError(error);
             });
         }

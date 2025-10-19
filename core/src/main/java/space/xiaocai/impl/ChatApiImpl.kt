@@ -605,142 +605,143 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
 
     }
 
-    override fun proxyChatCompletions(body: String, context: ChannelHandlerContext): ChatResponse {
-        val apiKey = "123456" // 您可以在这里修改您的 API Key
-        val url = "http://127.0.0.1:5345/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=$apiKey"
-
-        val mediaType = "application/json; charset=utf-8".toMediaType()
-
-        // 动态构建请求体
-        val requestData = mapOf(
-            "contents" to listOf(
+        override fun proxyChatCompletions(geminiChatRequest: GeminiChatRequest, context: ChannelHandlerContext): ChatResponse {
+            val apiKey = "123456" // 您可以在这里修改您的 API Key
+            val url = "http://127.0.0.1:5345/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=$apiKey"
+    
+            val mediaType = "application/json; charset=utf-8".toMediaType()
+    
+            // 从 GeminiChatRequest 构建 contents
+            val contents = geminiChatRequest.messages.map { message ->
                 mapOf(
-                    "role" to "user",
+                    "role" to if (message.role == "assistant") "model" else "user", // Gemini uses "model"
                     "parts" to listOf(
-                        mapOf(
-                            "text" to body
-                        )
+                        mapOf("text" to message.content)
                     )
                 )
-            ),
-            "generationConfig" to mapOf(
-                "temperature" to 0.7,
-                "maxOutputTokens" to 40960,
-                "thinkingConfig" to mapOf(
-                    "includeThoughts" to true
-                )
-            ),
-            "tools" to listOf(
-                mapOf(
-                    "google_search" to emptyMap<String, Any>()
+            }
+    
+            // 动态构建请求体
+            val requestData = mapOf(
+                "contents" to contents,
+                "generationConfig" to mapOf(
+                    "temperature" to 0.7,
+                    "maxOutputTokens" to 40960,
+                    "thinkingConfig" to mapOf(
+                        "includeThoughts" to true
+                    )
+                ),
+                "tools" to listOf(
+                    mapOf(
+                        "google_search" to emptyMap<String, Any>()
+                    )
                 )
             )
-        )
-        val jsonBody = gson.toJson(requestData)
-        val requestBody = jsonBody.toRequestBody(mediaType)
-
-        val request = Request.Builder()
-            .url(url)
-            .post(requestBody)
-            .header("Content-Type", "application/json")
-            .header("Accept", "text/event-stream")
-            .build()
-
-        val ipAddress = HttpResUtil.getIpAddressFromChannel(context)
-        proxyClient.newCall(request).enqueue(GeminiStreamCallback(context, dataManager, body, ipAddress, gson))
-        return ChatResponse.EMPTY // 返回 null 表示我们自己处理了响应
-    }
-
-
-    // --- START OF NEW INNER CLASS ---
-    private class GeminiStreamCallback(
-        private val context: ChannelHandlerContext,
-        private val dataManager: DataManager,
-        private val originalBody: String,
-        private val ipAddress: String,
-        private val gson: Gson
-    ) : Callback {
-        private val fullContent = StringBuilder()
-
-        override fun onFailure(call: Call, e: IOException) {
-            LogUtil.logError("Gemini proxy request failed: $e")
-            val errorResponse = DefaultFullHttpResponse(
-                HttpVersion.HTTP_1_1,
-                HttpResponseStatus.INTERNAL_SERVER_ERROR,
-                Unpooled.copiedBuffer("Proxy request failed: ${e.message}", Charset.defaultCharset())
-            )
-            context.writeAndFlush(errorResponse).addListener(ChannelFutureListener.CLOSE)
+            val jsonBody = gson.toJson(requestData)
+            val requestBody = jsonBody.toRequestBody(mediaType)
+    
+            val request = Request.Builder()
+                .url(url)
+                .post(requestBody)
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream")
+                .build()
+    
+            val ipAddress = HttpResUtil.getIpAddressFromChannel(context)
+            proxyClient.newCall(request).enqueue(GeminiStreamCallback(context, dataManager, geminiChatRequest, ipAddress, gson))
+            return ChatResponse.EMPTY // 返回 null 表示我们自己处理了响应
         }
-
-        override fun onResponse(call: Call, response: Response) {
-            try {
-                if (!response.isSuccessful) {
-                    LogUtil.logError("Gemini proxy request got non-successful response: ${response.code}")
-                    val errorResponse = DefaultFullHttpResponse(
-                        HttpVersion.HTTP_1_1,
-                        HttpResponseStatus.valueOf(response.code),
-                        Unpooled.copiedBuffer("Upstream server error", Charset.defaultCharset())
-                    )
-                    context.writeAndFlush(errorResponse).addListener(ChannelFutureListener.CLOSE)
-                    return
-                }
-
-                // 1. 发送初始的 HTTP 响应头
-                val httpResponse: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
-                httpResponse.headers().set(HttpHeaderNames.CONTENT_TYPE, "text/event-stream; charset=UTF-8")
-                httpResponse.headers().set(HttpHeaderNames.TRANSFER_ENCODING, HttpHeaderValues.CHUNKED)
-                context.write(httpResponse)
-
-                // 2. 将响应体作为数据流转发并拼接内容
-                val inputStream = response.body?.byteStream()
-                if (inputStream != null) {
-                    val reader = inputStream.bufferedReader()
-                    reader.useLines { lines ->
-                        lines.forEach { line ->
-                            if (context.channel().isOpen) {
-                                if (line.startsWith("data:")) {
-                                    val data = line.substring(5).trim()
-                                    if (data != "[DONE]") {
-                                        try {
-                                            val streamResponse = gson.fromJson(data, GeminiStreamResponse::class.java)
-                                            streamResponse.candidates.firstOrNull()?.content?.parts?.firstOrNull()?.text?.let {
-                                                fullContent.append(it)
+    
+    
+        // --- START OF NEW INNER CLASS ---
+        private class GeminiStreamCallback(
+            private val context: ChannelHandlerContext,
+            private val dataManager: DataManager,
+            private val originalRequest: GeminiChatRequest,
+            private val ipAddress: String,
+            private val gson: Gson
+        ) : Callback {
+            private val fullContent = StringBuilder()
+    
+            override fun onFailure(call: Call, e: IOException) {
+                LogUtil.logError("Gemini proxy request failed: $e")
+                val errorResponse = DefaultFullHttpResponse(
+                    HttpVersion.HTTP_1_1,
+                    HttpResponseStatus.INTERNAL_SERVER_ERROR,
+                    Unpooled.copiedBuffer("Proxy request failed: ${e.message}", Charset.defaultCharset())
+                )
+                context.writeAndFlush(errorResponse).addListener(ChannelFutureListener.CLOSE)
+            }
+    
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    if (!response.isSuccessful) {
+                        LogUtil.logError("Gemini proxy request got non-successful response: ${response.code}")
+                        val errorResponse = DefaultFullHttpResponse(
+                            HttpVersion.HTTP_1_1,
+                            HttpResponseStatus.valueOf(response.code),
+                            Unpooled.copiedBuffer("Upstream server error", Charset.defaultCharset())
+                        )
+                        context.writeAndFlush(errorResponse).addListener(ChannelFutureListener.CLOSE)
+                        return
+                    }
+    
+                    // 1. 发送初始的 HTTP 响应头
+                    val httpResponse: HttpResponse = DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
+                    httpResponse.headers().set(HttpHeaderNames.CONTENT_TYPE, "text/event-stream; charset=UTF-8")
+                    httpResponse.headers().set(HttpHeaderNames.TRANSFER_ENCODING, HttpHeaderValues.CHUNKED)
+                    context.write(httpResponse)
+    
+                    // 2. 将响应体作为数据流转发并拼接内容
+                    val inputStream = response.body?.byteStream()
+                    if (inputStream != null) {
+                        val reader = inputStream.bufferedReader()
+                        reader.useLines { lines ->
+                            lines.forEach { line ->
+                                if (context.channel().isOpen) {
+                                    if (line.startsWith("data:")) {
+                                        val data = line.substring(5).trim()
+                                        if (data != "[DONE]") {
+                                            try {
+                                                val streamResponse = gson.fromJson(data, GeminiStreamResponse::class.java)
+                                                streamResponse.candidates.firstOrNull()?.content?.parts?.firstOrNull()?.text?.let {
+                                                    fullContent.append(it)
+                                                }
+                                            } catch (e: Exception) {
+                                                // Ignore parsing errors
                                             }
-                                        } catch (e: Exception) {
-                                            // Ignore parsing errors
                                         }
                                     }
+                                    context.writeAndFlush(Unpooled.copiedBuffer("$line\n", Charsets.UTF_8))
                                 }
-                                context.writeAndFlush(Unpooled.copiedBuffer("$line\n", Charsets.UTF_8))
                             }
                         }
                     }
-                }
-            } finally {
-                // 3. 保存数据并发送结束块
-                saveChatRecord()
-                if (context.channel().isOpen) {
-                    context.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT).addListener(ChannelFutureListener.CLOSE)
+                } finally {
+                    // 3. 保存数据并发送结束块
+                    saveChatRecord()
+                    if (context.channel().isOpen) {
+                        context.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT).addListener(ChannelFutureListener.CLOSE)
+                    }
                 }
             }
-        }
-
-        private fun saveChatRecord() {
-            val content = fullContent.toString()
-            if (content.isNotEmpty()) {
-                val chatResponse = ChatResponse.create(
-                    content,
-                    originalBody, // Use the original request body as the title
-                    System.currentTimeMillis(),
-                    0.0,
-                    ipAddress
-                )
-                dataManager.saveChat(chatResponse)
-                LogUtil.logInfo("Gemini chat saved for ip: $ipAddress, title: $originalBody")
+    
+            private fun saveChatRecord() {
+                val content = fullContent.toString()
+                if (content.isNotEmpty()) {
+                    val title = originalRequest.messages.lastOrNull { it.role == "user" }?.content ?: "No user message"
+                    val chatResponse = ChatResponse.create(
+                        content,
+                        title, // Use the last user message as the title
+                        System.currentTimeMillis(),
+                        0.0,
+                        ipAddress
+                    )
+                    dataManager.saveChat(chatResponse)
+                    LogUtil.logInfo("Gemini chat saved for ip: $ipAddress, title: $title")
+                }
             }
-        }
-    }
-    // --- END OF NEW INNER CLASS ---
+        }    // --- END OF NEW INNER CLASS ---
 
 
     // --- START OF ReAct IMPLEMENTATION ---
