@@ -6,5 +6,5 @@ data class GeminiChatRequest(
 
 data class GeminiMessage(
     val role: String,
-    val content: String
+    val content: Any
 )

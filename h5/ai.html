@@ -1,270 +1,386 @@
 <!DOCTYPE html>
 <html>
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>笨笨猪🐷</title>
-    <link rel="stylesheet" type="text/css" href="styles.css">
+    <title>小菜 AI 助手</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="./marked.min.js"></script>
     <script src="./highlight.js"></script>
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./icon.png" type="image/png">
+    <style>
+        :root {
+            --background-color: #121212;
+            --surface-color: #1E1E1E;
+            --primary-color: #BB86FC;
+            --primary-variant-color: #3700B3;
+            --secondary-color: #03DAC6;
+            --text-color: #E1E1E1;
+            --text-color-secondary: #B3B3B3;
+            --border-color: #2A2A2A;
+            --code-bg-color: #2D2D2D;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #header {
+            background-color: var(--surface-color);
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border-color);
+            text-align: center;
+            font-weight: 600;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        #chat-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        .message {
+            display: flex;
+            margin-bottom: 20px;
+            max-width: 80%;
+        }
+        .message-content {
+            padding: 12px 16px;
+            border-radius: 18px;
+            line-height: 1.6;
+        }
+        .user-message {
+            margin-left: auto;
+            flex-direction: row-reverse;
+        }
+        .user-message .message-content {
+            background-color: var(--primary-color);
+            color: #000;
+            border-bottom-right-radius: 4px;
+        }
+        .ai-message { margin-right: auto; }
+        .ai-message .message-content {
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-bottom-left-radius: 4px;
+        }
+        .message-content p { margin-top: 0; }
+        .message-content p:last-child { margin-bottom: 0; }
+        #input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--surface-color);
+            flex-shrink: 0;
+        }
+        #input-form {
+            display: flex;
+            align-items: center;
+            background-color: var(--background-color);
+            border-radius: 12px;
+            padding: 5px;
+        }
+        #input-field {
+            flex-grow: 1;
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-size: 16px;
+            padding: 10px;
+            resize: none;
+            height: 48px;
+        }
+        #input-field:focus { outline: none; }
+        .icon-button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 24px;
+            padding: 10px;
+            color: var(--text-color-secondary);
+            transition: color 0.2s;
+        }
+        .icon-button:hover { color: var(--primary-color); }
+        #submit-button {
+            background-color: var(--primary-color);
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #submit-button:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+        }
+        #imagePreviewContainer {
+            position: relative;
+            width: fit-content;
+            margin-bottom: 10px;
+        }
+        #imagePreview {
+            max-width: 100px;
+            max-height: 100px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        #removeImageButton {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: var(--surface-color);
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            width: 24px;
+            height: 24px;
+            font-size: 14px;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--background-color); }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+        pre {
+            background-color: var(--code-bg-color);
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            border: 1px solid var(--border-color);
+        }
+        code {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+        }
+    </style>
 </head>
-
 <body>
-<div id="main-container">
-    <div id="question-count"></div>
-    <div id="input-container-placeholder"></div>
-    <div id="input-container">
-        <textarea style="font-size: 15px;" id="input-field" placeholder="请输入您的问题~"></textarea>
-        <button id="submit-button">小菜三千问</button>
+    <div id="header">
+        小菜 AI 助手
     </div>
 
-    <div id="markdown-container"></div>
-</div>
+    <div id="chat-container">
+        <!-- Chat messages will be appended here -->
+    </div>
+
+    <div id="input-area">
+        <div id="imagePreviewContainer" style="display: none;">
+            <img id="imagePreview" src="" alt="Image Preview"/>
+            <button id="removeImageButton">❌</button>
+        </div>
+        <div id="input-form">
+            <input type="file" id="imageInput" accept="image/*" style="display: none;">
+            <button id="uploadButton" class="icon-button" title="Attach Image">📎</button>
+            <textarea id="input-field" placeholder="请输入您的问题..."></textarea>
+            <button id="submit-button" title="Send">➤</button>
+        </div>
+    </div>
 
 <script>
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/ai/service-worker.js')
-            .then(registration => {
-                console.log('Service Worker registered with scope:', registration.scope);
-            })
-            .catch(error => {
-                console.error('Service Worker registration failed:', error);
-            });
-    }
-    // 等待页面加载完成后执行代码
     document.addEventListener("DOMContentLoaded", function () {
-        // 获取Markdown文本
-        var markdownText = "我是小菜 AI 助手，你可以叫我小菜。我可以帮助你回答问题、提供建议。请随时提出问题或分享你想讨论的内容,我会尽力回答你的问题或提供信息。\n\n 例如可以在包括但不限于以下场景帮助你: \n\n1. **回答问题：** 你可以提出关于各种主题的问题，我会尽力提供有关信息。\n\n2. **写作辅助：** 如果你需要帮助写文章、作文、邮件等，我可以提供创意、建议和文字编辑。\n\n3. **学科知识：** 我可以提供一般性的科学、历史、文学等方面的知识。\n\n4. **语言翻译：** 我可以进行基本的语言翻译，尽管可能不如专业的翻译服务准确。\n\n5. **编程帮助：** 对于编程问题，我可以提供一些建议和代码片段，帮助你理解和解决问题。\n\n6. **日常娱乐：** 如果你需要一些轻松的娱乐，我可以编写笑话、故事或者与你进行对话。 \n\n  提问的技巧可以帮助你更容易获得准确、详细的回答。以下是一些建议：\n\n1. **清晰明了的表达：** 尽量以清晰、简明的方式表达你的问题或需求。避免使用模糊或复杂的语句，这有助于小菜更好地理解你的问题。\n\n2. **具体问题：** 提出具体的问题，而不仅仅是一般性的主题。当问题具体时，小菜更容易产生有针对性的回答。\n\n3. **上下文信息：** 提供问题的上下文信息，这有助于小菜更好地理解问题并提供更有深度的回答。\n\n4. **明确需求：** 如果你有特定的需求或期望，明确地表达出来。例如，“我想了解关于XXX的基本概念”或“请给我提供有关YYY的实际例子”。\n\n5. **尝试不同表达方式：** 如果小菜的回答不符合你的期望，可以尝试用不同的方式提问或提供更多信息，以便更好地引导小菜理解你的需求。\n\n6. **反馈：** 小菜的回答是基于先前的上下文和模型训练的知识。如果小菜的回答不准确或不满足你的需求，可以向它提供反馈，这有助于更好地调整和改进回答。\n\n7. **实验和迭代：** 如果一次提问没有得到理想的回答，可以通过多次迭代尝试，逐步改进问题的表达方式，直到获得满意的回答。\n\n"
-        var html = marked.marked(markdownText);
-        // 使用字符串替换方法将 class="language-java" 替换为 class="java hljs"
-        var replacedText = html.replace('class="language-java"', 'class="language-java hljs"');
-        var container = document.getElementById("markdown-container");
-        container.innerHTML = replacedText;
+        const chatContainer = document.getElementById('chat-container');
+        const inputField = document.getElementById('input-field');
+        const submitButton = document.getElementById('submit-button');
+        const uploadButton = document.getElementById('uploadButton');
+        const imageInput = document.getElementById('imageInput');
+        const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const removeImageButton = document.getElementById('removeImageButton');
 
-        //clearHisMessages();
-    });
+        let conversationHistory = [];
+        let attachedImageBase64 = null;
 
-    function clearHisMessages() {
-        var url = 'https://xiaocai.space/rest/api/v1/clearChats';
-        var data = {};
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(data)
-        })
-            .then(function (response) {
-                return response.json();
-            })
-            .then(function (data) {
-                console.log('请求成功', data);
-            })
-            .catch(function (error) {
-                console.log('请求失败', error);
-            });
-    }
+        const welcomeText = "我是小菜 AI 助手，你可以叫我小菜。我可以帮助你回答问题、提供建议。请随时提出问题或分享你想讨论的内容,我会尽力回答你的问题或提供信息。";
+        displayMessage(welcomeText, 'ai');
 
-    document.addEventListener("DOMContentLoaded", function () {
-        var inputContainer = document.getElementById("input-container");
-        var scrollThreshold = 150; // 滚动距离阈值，根据需要调整
-        var isFixed = false; // 标志表示是否已经固定定位
+        uploadButton.addEventListener('click', () => imageInput.click());
 
-        var inputContainerPlaceholder = document.getElementById("input-container-placeholder");
-
-        // 记录 #input-container 的初始高度
-        var initialInputContainerHeight = inputContainer.clientHeight;
-
-        // 监听页面滚动事件
-        window.addEventListener("scroll", function () {
-            if (window.scrollY >= scrollThreshold && !isFixed) {
-                inputContainer.classList.add("fixed"); // 添加固定定位样式
-                isFixed = true; // 设置标志为已固定
-            } else if (window.scrollY < scrollThreshold && isFixed) {
-                inputContainer.classList.remove("fixed"); // 移除固定定位样式
-                isFixed = false; // 设置标志为未固定
-            }
-
-            if (isFixed) {
-                // 当 input-container 固定定位时，设置占位符的高度为初始高度
-                inputContainerPlaceholder.style.height = (initialInputContainerHeight + 20) + "px";
-            } else {
-                // 如果 input-container 不是固定定位，则将占位符的高度设置为0
-                inputContainerPlaceholder.style.height = "0";
+        imageInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    attachedImageBase64 = e.target.result;
+                    imagePreview.src = attachedImageBase64;
+                    imagePreviewContainer.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
             }
         });
 
-        var inputField = document.getElementById("input-field");
-        var submitButton = document.getElementById("submit-button");
-        var markdownContainer = document.getElementById("markdown-container");
-        var questionCount = 0; // 记录用户提问次数
+        removeImageButton.addEventListener('click', () => {
+            attachedImageBase64 = null;
+            imageInput.value = '';
+            imagePreviewContainer.style.display = 'none';
+        });
 
-        // 监听输入框的键盘按下事件
+        submitButton.addEventListener('click', handleSendMessage);
         inputField.addEventListener("keydown", function (event) {
-            if (event.key === "Enter" && event.ctrlKey) {
-                event.preventDefault(); // 阻止默认的 Enter 键行为（如换行）
-                submitButton.click(); // 模拟点击提交按钮
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                handleSendMessage();
             }
         });
 
-        let conversationHistory = []; // 存储对话历史
+        function handleSendMessage() {
+            const text = inputField.value.trim();
+            if (!text && !attachedImageBase64) return;
 
-        // Fetch Chat Completion function
-        function fetchChatCompletion(prompt, turnId) {
-            const startTime = new Date();
-            const url = 'https://xiaocai.space/rest/api/v6/chat/completions';
+            let userMessageContent;
+            if (attachedImageBase64) {
+                userMessageContent = [];
+                if (text) {
+                    userMessageContent.push({ type: "text", text: text });
+                }
+                userMessageContent.push({
+                    type: "image_url",
+                    image_url: { url: attachedImageBase64 }
+                });
+            } else {
+                userMessageContent = text;
+            }
 
-            // 将当前用户消息添加到历史记录
-            conversationHistory.push({ role: 'user', content: prompt });
+            displayMessage(userMessageContent, 'user');
+            fetchChatCompletion(userMessageContent);
 
-            // 保持历史记录最多为5轮对话（10条消息）
-            if (conversationHistory.length > 11) { // 5 pairs + 1 new user message
+            inputField.value = "";
+            attachedImageBase64 = null;
+            imageInput.value = '';
+            imagePreviewContainer.style.display = 'none';
+        }
+
+        function fetchChatCompletion(userMessageContent) {
+            submitButton.disabled = true;
+            submitButton.textContent = "...";
+
+            conversationHistory.push({ role: 'user', content: userMessageContent });
+            if (conversationHistory.length > 11) {
                 conversationHistory = conversationHistory.slice(-11);
             }
-            
-            // 构建发送到后端的请求体
-            const messages = conversationHistory.map(item => ({
-                role: item.role,
-                content: item.content
-            }));
 
-            const requestBody = {
-                messages: messages
-            };
-
+            const requestBody = { messages: conversationHistory };
             let accumulatedText = "";
-            const endTime = new Date();
-            duration = (endTime - startTime) / 1000;
+            let currentAiMessageElement = null;
+            const url = 'https://xiaocai.space/rest/api/v6/chat/completions';
 
-            // 使用 fetch 发送初始请求
             fetch(url, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(requestBody)
             }).then(response => {
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let dataBuffer = '';
 
                 function processText({ done, value }) {
                     if (done) {
-                        console.log("Stream complete");
-                        // 在数据流结束时，将完整的助手回复添加到历史记录
                         if (accumulatedText) {
                             conversationHistory.push({ role: 'assistant', content: accumulatedText });
                         }
-                        updateMd(prompt, accumulatedText, turnId, true); // The final, definitive update
+                        submitButton.disabled = false;
+                        submitButton.textContent = "➤";
                         return;
                     }
 
                     dataBuffer += decoder.decode(value, { stream: true });
                     const lines = dataBuffer.split('\n');
-                    
                     dataBuffer = lines.pop() || '';
 
                     lines.forEach(line => {
                         if (line.startsWith('data:')) {
                             const jsonString = line.substring(5).trim();
-                            if (jsonString) {
+                            if (jsonString && jsonString !== '[DONE]') {
                                 try {
                                     const data = JSON.parse(jsonString);
                                     let textPart = "";
-                                    let isFinished = false;
-
-                                    if (data.candidates && data.candidates[0]) {
-                                        if (data.candidates[0].content && data.candidates[0].content.parts[0]) {
-                                            textPart = data.candidates[0].content.parts[0].text || "";
-                                        }
-                                        if (data.candidates[0].finishReason === "STOP") {
-                                            isFinished = true;
-                                        }
+                                    if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0]) {
+                                        textPart = data.candidates[0].content.parts[0].text || "";
                                     }
-                                    
                                     accumulatedText += textPart;
-                                    // Continuously update the UI with each part
-                                    updateMd(prompt, accumulatedText, turnId, isFinished);
-
+                                    currentAiMessageElement = displayMessage(accumulatedText, 'ai', true, currentAiMessageElement);
                                 } catch (error) {
                                     console.error('JSON parsing error:', error, 'on line:', jsonString);
                                 }
                             }
                         }
                     });
-                    
                     reader.read().then(processText);
                 }
-
                 reader.read().then(processText);
 
             }).catch(error => {
                 console.error('Fetch failed:', error);
-                // 如果请求失败，从历史记录中移除最后一条用户消息
                 conversationHistory.pop();
-                handleError(error);
+                displayMessage(`Error: ${error.message}`, 'ai');
+                submitButton.disabled = false;
+                submitButton.textContent = "➤";
             });
         }
 
-        // Update Markdown content function
-        function updateMd(prompt, text, turnId, complete) {
-            let turnContainer = document.getElementById(turnId);
+        function displayMessage(content, role, isStreaming = false, existingElement = null) {
+            let messageElement;
+            let contentElement;
 
-            // If the container for this turn doesn't exist, create it.
-            if (!turnContainer) {
-                turnContainer = document.createElement('div');
-                turnContainer.id = turnId;
-                markdownContainer.appendChild(turnContainer);
+            if (isStreaming && existingElement) {
+                messageElement = existingElement;
+                contentElement = messageElement.querySelector('.message-content');
+            } else {
+                messageElement = document.createElement('div');
+                messageElement.classList.add('message', `${role}-message`);
+                
+                contentElement = document.createElement('div');
+                contentElement.classList.add('message-content');
+                messageElement.appendChild(contentElement);
             }
 
-            const markdownText = `
-
- ### 问：${prompt}
-
-*思考耗时 ${duration} 秒.* 
-
- **答:** ${text}`;
-            turnContainer.innerHTML = marked.marked(markdownText);
-
-            if (complete) {
-                // Reset input and button only on completion
-                inputField.value = "";
-                submitButton.disabled = false;
-                submitButton.innerHTML = "小菜三千问";
+            if (role === 'user') {
+                contentElement.innerHTML = '';
+                if (typeof content === 'string') {
+                    contentElement.textContent = content;
+                } else {
+                    const textPart = content.find(p => p.type === 'text');
+                    const imagePart = content.find(p => p.type === 'image_url');
+                    if (textPart) {
+                        const p = document.createElement('p');
+                        p.textContent = textPart.text;
+                        contentElement.appendChild(p);
+                    }
+                    if (imagePart) {
+                        const img = document.createElement('img');
+                        img.src = imagePart.image_url.url;
+                        img.style.maxWidth = '200px';
+                        img.style.borderRadius = '8px';
+                        img.style.marginTop = textPart ? '10px' : '0';
+                        contentElement.appendChild(img);
+                    }
+                }
+            } else {
+                contentElement.innerHTML = marked.marked(content);
+                contentElement.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block);
+                });
             }
 
-            // Always scroll to the bottom
-            window.scrollTo(0, document.body.scrollHeight);
+            if (!chatContainer.contains(messageElement)) {
+                 chatContainer.appendChild(messageElement);
+            }
+            
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            return messageElement;
         }
-
-        // Handle Error function
-        function handleError(error) {
-            console.error(error);
-            submitButton.disabled = false;
-            submitButton.innerHTML = "服务器内部错误，请重试";
-        }
-
-        // Submit button click event
-        submitButton.addEventListener("click", function () {
-            const prompt = inputField.value.trim();
-            if (!prompt) return;
-
-            submitButton.disabled = true;
-            submitButton.innerHTML = "小菜思考中, 请稍后...";
-
-            // Generate a unique ID for this conversation turn
-            const turnId = `turn-${Date.now()}`;
-
-            fetchChatCompletion(prompt, turnId);
-        });
     });
 </script>
 </body>
-
 </html>

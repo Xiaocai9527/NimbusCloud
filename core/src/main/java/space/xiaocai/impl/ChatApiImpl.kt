@@ -613,11 +613,42 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
     
             // 从 GeminiChatRequest 构建 contents
             val contents = geminiChatRequest.messages.map { message ->
+                val messageParts = when (val content = message.content) {
+                    is String -> {
+                        // 旧逻辑：如果 content 是字符串，则只包含一个 text part
+                        listOf(mapOf("text" to content))
+                    }
+                    is List<*> -> {
+                        // 新逻辑：如果 content 是列表，则解析为多模态 parts
+                        (content as List<Map<String, Any>>).mapNotNull { part ->
+                            when (part["type"] as? String) {
+                                "text" -> mapOf("text" to part["text"])
+                                "image_url" -> {
+                                    val imageUrl = part["image_url"] as? Map<String, String>
+                                    val url = imageUrl?.get("url")
+                                    if (url != null && url.startsWith("data:image")) {
+                                        val (mimeType, base64Data) = url.split(",").let {
+                                            it[0].substringAfter(":").substringBefore(";") to it[1]
+                                        }
+                                        // Gemini API 需要的 inline_data 格式
+                                        mapOf("inline_data" to mapOf("mime_type" to mimeType, "data" to base64Data))
+                                    } else {
+                                        null // 忽略无效的图片
+                                    }
+                                }
+                                else -> null // 忽略未知类型
+                            }
+                        }
+                    }
+                    else -> {
+                        // 兜底处理，或可以记录一个警告
+                        emptyList()
+                    }
+                }
+
                 mapOf(
-                    "role" to if (message.role == "assistant") "model" else "user", // Gemini uses "model"
-                    "parts" to listOf(
-                        mapOf("text" to message.content)
-                    )
+                    "role" to if (message.role == "assistant") "model" else "user",
+                    "parts" to messageParts
                 )
             }
     
@@ -729,10 +760,17 @@ class ChatApiImpl(private val gson: Gson, private val dataManager: DataManager) 
             private fun saveChatRecord() {
                 val content = fullContent.toString()
                 if (content.isNotEmpty()) {
-                    val title = originalRequest.messages.lastOrNull { it.role == "user" }?.content ?: "No user message"
+                    val userMessageContent = originalRequest.messages.lastOrNull { it.role == "user" }?.content
+                    val title = when (userMessageContent) {
+                        is String -> userMessageContent
+                        is List<*> -> {
+                            (userMessageContent as? List<Map<String, Any>>)?.firstOrNull { it["type"] == "text" }?.get("text") as? String ?: "[Image]"
+                        }
+                        else -> "No user message"
+                    }
                     val chatResponse = ChatResponse.create(
                         content,
-                        title, // Use the last user message as the title
+                        title, // Use the extracted text as the title
                         System.currentTimeMillis(),
                         0.0,
                         ipAddress
