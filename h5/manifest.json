@@ -1,0 +1,20 @@
+{
+  "short_name": "小菜 AI",
+  "name": "小菜 AI 助手",
+  "icons": [
+    {
+      "src": "icon.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icon.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "./ai.html",
+  "background_color": "#121212",
+  "display": "standalone",
+  "theme_color": "#1E1E1E"
+}

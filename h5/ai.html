@@ -31,7 +31,7 @@
             margin: 0;
             display: flex;
             flex-direction: column;
-            height: 100vh;
+            height: calc(var(--vh, 1vh) * 100);
             overflow: hidden;
         }
         #header {
@@ -162,6 +162,36 @@
         code {
             font-family: 'Courier New', Courier, monospace;
             font-size: 14px;
+        }
+
+        @media (max-width: 768px) {
+            #chat-container {
+                padding: 10px;
+            }
+            .message {
+                max-width: 90%;
+            }
+            .message-content {
+                padding: 10px 14px;
+            }
+            #input-area {
+                padding: 10px;
+            }
+            #input-form {
+                padding: 4px;
+            }
+            #input-field {
+                font-size: 14px;
+                height: 40px;
+            }
+            #submit-button {
+                padding: 8px 16px;
+                font-size: 14px;
+            }
+            #header {
+                padding: 10px 16px;
+                font-size: 16px;
+            }
         }
     </style>
 </head>
@@ -381,6 +411,26 @@
             return messageElement;
         }
     });
+</script>
+<script>
+    // Set --vh custom property to window.innerHeight
+    const setVh = () => {
+        document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+    };
+    window.addEventListener('resize', setVh);
+    window.addEventListener('orientationchange', setVh);
+    setVh();
+</script>
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').then(registration => {
+                console.log('ServiceWorker registration successful with scope: ', registration.scope);
+            }, err => {
+                console.log('ServiceWorker registration failed: ', err);
+            });
+        });
+    }
 </script>
 </body>
 </html>
