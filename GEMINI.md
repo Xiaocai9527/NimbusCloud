@@ -95,3 +95,29 @@ API 接口在 `core/src/main/java/space/xiaocai/api` 目录中定义。接口使
 ### 日志
 
 项目使用 `java.util.logging` 进行日志记录，并将日志输出到文件中。
+
+## Jenkins Pipeline (CI/CD)
+
+项目中的 `Jenkinsfile` 使用声明式 Pipeline 语法 (Declarative Pipeline) 定义了一个自动化的持续集成和持续部署 (CI/CD) 流程。
+
+### Pipeline 语法简介
+
+Jenkins Pipeline 是一种将 CI/CD 流程代码化的脚本。声明式语法结构清晰，核心概念是将整个构建过程划分为不同的阶段 (Stage)，每个阶段包含若干步骤 (Step)。
+
+### `Jenkinsfile` 解析
+
+1.  **`pipeline { ... }`**: 定义整个流水线的根元素。
+2.  **`agent any`**: 指定流水线在任何可用的 Jenkins 节点上执行。
+3.  **`environment { ... }`**: 定义全局环境变量，如此处的 `DEPLOY_DIR`。
+4.  **`stages { ... }`**: 包含所有按顺序执行的阶段 (Stage)。
+5.  **`stage('Build & Test')`**: 第一个阶段，用于构建和测试代码。如果失败，流水线将停止。
+6.  **`steps { ... }`**: 包含阶段内要执行的具体操作。
+7.  **`sh '...'`**: 执行 shell 命令，例如 `./gradlew clean build`。
+8.  **`stage('Deploy to Local')`**: 第二个阶段，用于部署应用。
+9.  **`dir("...")`**: 切换到指定目录执行命令。
+10. **`withEnv([...])`**: 为内部命令设置临时环境变量，`JENKINS_NODE_COOKIE=dontKillMe` 是一个防止 Jenkins 杀死后台进程的技巧。
+11. **`post { ... }`**: 定义流水线执行完毕后的操作，例如根据成功 (`success`) 或失败 (`failure`) 发送通知。
+
+该 Pipeline 实现了以下自动化流程：
+1.  **构建与测试**: 确保代码质量。
+2.  **部署**: 拉取最新代码，停止旧服务，并以 `nohup` 方式在后台启动新服务。
