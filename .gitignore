@@ -29,3 +29,4 @@ build/
 /.vscode/
 /bin/
 /config.properties
+nohup.out
