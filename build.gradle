@@ -18,12 +18,9 @@ test {
 
 mainClassName = 'Main'
 
-task start(type: Exec) {
-    workingDir '.'
-    commandLine './gradlew', 'run'
-    ignoreExitValue true
-    standardOutput = System.out // 输出标准输出
-    errorOutput = System.err // 输出错误输出
+task start {
+    dependsOn 'run'
+    description = 'Runs the application as an alias for the run task.'
 }
 
 task stop(type: Exec) {
