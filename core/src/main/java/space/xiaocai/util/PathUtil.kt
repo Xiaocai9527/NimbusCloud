@@ -5,10 +5,9 @@ import java.util.*
 
 object PathUtil {
 
-
     // you should return your file root path
     fun getPath(): String {
-        var path = "/media/xiaokun/Elements2"
+        var path = "/media/xiaokun/Elements"
         val osName = System.getProperty("os.name").lowercase(Locale.getDefault())
         if (osName.contains("win")) {
             LogUtil.logInfo("win")
